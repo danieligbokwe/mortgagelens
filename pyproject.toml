@@ -3,15 +3,15 @@ name = "mortgagelens"
 version = "0.1.0"
 description = "Mortgage approval odds and approval-gap analysis from public HMDA data"
 readme = "README.md"
-# Decision D-005: Python 3.12, pinned with uv
+# Python 3.12 rather than 3.14: some planned libraries may not support 3.14 yet
 requires-python = ">=3.12,<3.13"
-# Decision D-013: httpx downloads from the HMDA API; duckdb reads the CSVs and runs the SQL
+# httpx downloads from the HMDA API; duckdb reads the CSVs and runs the SQL
 dependencies = [
     "duckdb>=2.0.1",
     "httpx>=0.29.0",
 ]
 
-# Decision D-012: one command-line entry point, `uv run mortgagelens data`
+# Installs the `mortgagelens` command, so the whole data build is `uv run mortgagelens data`
 [project.scripts]
 mortgagelens = "mortgagelens.cli:main"
 
@@ -22,13 +22,17 @@ requires = ["uv_build>=0.10.5,<0.11"]
 build-backend = "uv_build"
 
 [dependency-groups]
+# pandas, matplotlib and jupyter are for the notebooks only, so they sit in dev
+# and the future API image does not carry them. jupyter already brings nbconvert and ipykernel.
 dev = [
+    "jupyter>=1.1.1",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
     "pytest",
     "ruff",
 ]
 
 [tool.ruff]
-# STYLE_GUIDE.md section 7: line length 100
 line-length = 100
 target-version = "py312"
 
