@@ -18,10 +18,6 @@ dev = [
 line-length = 100
 target-version = "py312"
 
-[tool.ruff.format]
-# Docs show code patterns as written; don't let the formatter rewrite them
-exclude = ["*.md"]
-
 [tool.ruff.lint]
 # pycodestyle, pyflakes, import sorting, pyupgrade, bugbear
 select = ["E", "F", "I", "UP", "B"]
