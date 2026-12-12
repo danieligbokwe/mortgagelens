@@ -23,7 +23,7 @@ Workflow for each unit of work: agree the plan and any decisions with Daniel →
 
 ## Course materials
 
-`COURSE_MATERIALS_DIR = C:\dev\mortgagelens\RESOURCES` — Daniel's BA 810 lab notebooks (Labs 2–12), lecture slides, HW2 notebook, and books (ISLP, Hands-On ML, Practical Statistics for Data Scientists, Storytelling with Data). Ground methods and code style in these first (`RULES.md` section 2). The folder sits inside the project folder but is gitignored: the materials are copyrighted and must never be committed or published (Decision D-006).
+`COURSE_MATERIALS_DIR = C:\Users\danie\OneDrive\Documents\BU MSBA COURSES\ANALYTICS PROJECTS\MortgageLens\RESOURCES` — Daniel's BA 810 lab notebooks (Labs 2–12), lecture slides, HW2 notebook, and books (ISLP, Hands-On ML, Practical Statistics for Data Scientists, Storytelling with Data). Ground methods and code style in these first (`RULES.md` section 2). The materials stay in OneDrive, outside the repo, because they are copyrighted; never copy them into the repo (Decisions D-004, D-008). The Géron PDF's full path there is over Windows' 260-character limit: open it in Python with the `\\?\` prefix, e.g. `glob.glob(r"\\?\C:\Users\...\RESOURCES\ANALYTICS BOOKS\Aur*.pdf")`.
 
 The repo itself lives at `C:\dev\mortgagelens`, outside OneDrive, so multi-GB data files and the DuckDB warehouse don't fight with sync (Decision D-004).
 
