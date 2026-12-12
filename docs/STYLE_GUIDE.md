@@ -74,20 +74,26 @@ Avoid the labs' habit of indented continuation comments under a line (`  # we se
 
 ```python
 # Preprocessing: impute, scale numeric columns; impute, one-hot categorical columns
-num_pipeline = Pipeline([
-    ("imputer", SimpleImputer(strategy="median")),
-    ("scaler", StandardScaler()),
-])
+num_pipeline = Pipeline(
+    [
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler()),
+    ]
+)
 
-cat_pipeline = Pipeline([
-    ("imputer", SimpleImputer(strategy="most_frequent")),
-    ("cat_encoder", OneHotEncoder(handle_unknown="ignore")),
-])
+cat_pipeline = Pipeline(
+    [
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("cat_encoder", OneHotEncoder(handle_unknown="ignore")),
+    ]
+)
 
-preprocess_pipeline = ColumnTransformer([
-    ("num", num_pipeline, num_attribs),
-    ("cat", cat_pipeline, cat_attribs),
-])
+preprocess_pipeline = ColumnTransformer(
+    [
+        ("num", num_pipeline, num_attribs),
+        ("cat", cat_pipeline, cat_attribs),
+    ]
+)
 
 # Model: logistic regression appended to the shared preprocessing
 lr_pipe = make_pipeline(preprocess_pipeline, LogisticRegression(max_iter=1000))
@@ -132,6 +138,7 @@ lr_pipe = make_pipeline(preprocess_pipeline, LogisticRegression(max_iter=1000))
 Reads:  data/interim/lar_{state}_{year}.parquet
 Writes: data/processed/lar_clean.parquet
 """
+
 
 def replace_sentinels(lar: pd.DataFrame) -> pd.DataFrame:
     """Convert HMDA sentinel codes (1111 Exempt, 8888/9999 N/A) to NaN.
