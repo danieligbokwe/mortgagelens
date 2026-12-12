@@ -104,7 +104,7 @@ mortgagelens/
   pyproject.toml
   data/                     # gitignored: raw/, interim/, processed/, hmda.duckdb
   sql/
-    staging/stg_lar.sql     # typed + cleaned view over raw parquet
+    staging/stg_lar.sql     # raw rows, snake_case names, numbers where no placeholder codes (D-017)
     marts/lender_stats.sql
     marts/metro_denial_rates.sql
     marts/fairness_gaps.sql
@@ -112,7 +112,7 @@ mortgagelens/
     cli.py                  # `mortgagelens` command: data / train / app (Decision D-012)
     config.py               # paths, API base URL, states, years
     ingest.py               # Data Browser API downloader (resumable, per state/year)
-    clean.py                # sentinel handling, binning, type casting
+    clean.py                # runs the SQL files in sql/ against DuckDB (D-015)
     features.py             # sklearn ColumnTransformer + custom transformers
     train.py                # model comparison, tuning, calibration
     evaluate.py             # metrics, cost curves, bootstrap CIs, fairness metrics
@@ -138,7 +138,7 @@ One command-line entry point, run through `uv` so it works the same on Windows a
 - Commit small, real units of work several times a day and push at least daily, so the GitHub graph reflects steady work. Never empty, backdated or fake commits.
 
 - Keep raw data out of git. Commit code, SQL, small sample fixtures (`tests/fixtures/sample_lar.csv`, <1k rows, real rows).
-- All cleaning rules live in `clean.py` and are unit-tested. Don't scatter fixes across notebooks.
+- Daniel makes every cleaning decision during EDA, looking at outputs the code produces; Claude writes the code. Each approved rule is implemented in the SQL files under `sql/` (Decision D-015) and unit-tested. Don't scatter fixes across notebooks.
 - Use one sklearn `Pipeline` from raw columns to prediction, so the API uses exactly what training used.
 - Split by **time** for the headline evaluation: train on 2023–2024, test on 2025. Also report a random stratified split.
 - Report PR-AUC and ROC-AUC, Brier score, and a calibration curve. Accuracy alone is not acceptable with a 23% minority class.

@@ -111,13 +111,17 @@ Plain-English meanings of the HMDA terms used in code, notebooks and the app (RU
 | **`action_taken`** | What happened to the application: 1 loan originated, 2 approved but not accepted, 3 denied, 4 withdrawn by the applicant, 5 closed as incomplete, 6 loan purchased from another institution, 7 preapproval request denied, 8 preapproval approved but not accepted. |
 | **Origination** | The loan was approved and actually made (`action_taken` = 1). |
 | **LEI** | Legal Entity Identifier: the 20-character ID each lender reports under; the `filers` endpoint maps it to the lender's name. |
-| **MSA/MD** | Metropolitan Statistical Area / Metropolitan Division: the Census definition of a metro area (`derived_msa-md`, e.g. 14460 Boston). |
+| **MSA/MD** | Metropolitan Statistical Area / Metropolitan Division: the Census definition of a metro area (`derived_msa-md`, e.g. 14460 Boston). `99999` marks a property outside any metro area or with no reported location. |
 | **Census tract** | A small Census neighborhood of roughly 4,000 people; the `tract_*` fields describe it. |
 | **LTV / CLTV** | (Combined) loan-to-value: the loan(s) divided by the property value, in percent. The public file's `loan_to_value_ratio` is the combined LTV. |
 | **DTI** | Debt-to-income ratio: monthly debt payments divided by monthly income; reported in bins such as `30%-<36%`. |
 | **Exempt** | Small lenders may skip some fields under a 2018 rule; those cells say `Exempt` (or `1111` in code fields), which is different from "not applicable". |
 | **Lien status** | 1 = first lien (the main mortgage on the home); 2 = a second loan behind it. |
 | **Conventional / FHA / VA / USDA** | `loan_type` 1–4: a private loan, or one insured by the Federal Housing Administration, Veterans Affairs, or the Department of Agriculture. |
+| **Sentinel** | A placeholder code that stands for "no value": `NA` (not applicable), `Exempt`, `1111` (Exempt, in code fields only), `8888` / `9999` (not applicable / no co-applicant, in age fields). Staging keeps them as reported (D-017); Daniel decides how to treat each one during EDA. |
+| **AUS** | Automated underwriting system: the software the lender used to evaluate the application (`aus-1..5`, e.g. Fannie Mae's Desktop Underwriter). |
+| **Rate spread** | The loan's rate minus a benchmark rate for similar loans, in percentage points; set at pricing, so never a model feature. |
+| **HOEPA** | Home Ownership and Equity Protection Act: `hoepa_status` says whether the loan counts as "high-cost" under it; set after the decision. |
 | **Denial reason** | The lender's stated reason for a denial (`denial_reason-1..4`); recorded after the decision, so never a model feature. |
 
 ### Codes you'll use most
@@ -130,10 +134,10 @@ Plain-English meanings of the HMDA terms used in code, notebooks and the app (RU
 - `debt_to_income_ratio` (string bins): `<20%`, `20%-<30%`, `30%-<36%`, `36`…`49` (single points), `50%-60%`, `>60%`, `NA`, `Exempt`
 - `denial_reason-1`: 1 DTI, 2 employment history, 3 credit history, 4 collateral, 5 insufficient cash, 6 unverifiable info, 7 incomplete, 8 mortgage insurance denied, 9 other, 10 N/A
 
-### Cleaning rules and quirks (implement in `clean.py`, test each)
+### Cleaning rules and quirks (candidates for Daniel to decide during EDA; approved rules go in `sql/`, D-015, test each)
 
 - **Sentinels:** `1111` = Exempt (small filers may skip some fields); `8888` / `9999` in age fields = not applicable / no co-applicant; `NA` / `Exempt` strings in numeric columns. Convert to NaN plus an explicit `is_exempt` flag where informative.
-- **Numbers stored as strings:** `combined_loan_to_value_ratio`, `interest_rate`, `property_value`, `loan_term`, etc. can contain `NA`/`Exempt`. Cast after cleaning.
+- **Numbers stored as strings:** `loan_to_value_ratio` (the combined LTV), `interest_rate`, `property_value`, `loan_term`, etc. can contain `NA`/`Exempt`, so staging keeps them as text; cast after cleaning (staging already casts columns without placeholders, D-017).
 - **`income` is in thousands of dollars** and can be negative or extreme. Clip or winsorize; document it. (Verify on first download.)
 - **`loan_amount` and `property_value` are rounded** in the public file (privacy). Treat as approximate. (Verify bin size on first download.)
 - **DTI is categorical bins**, not numeric. Map to an ordered category or bin midpoint.
@@ -154,7 +158,7 @@ No credit score, assets, employment, or full underwriting file. Denials driven b
 
 DuckDB over Parquet locally. SQL files in `sql/`, run in order by a small Python runner or `dbt-duckdb` (optional, good resume keyword).
 
-- `staging/stg_lar.sql` — rename hyphenated columns, cast types, apply sentinel rules, add `approved` flag, apply population filters.
+- `staging/stg_lar.sql` — the raw rows unchanged except snake_case column names and numeric types for columns that hold no placeholder codes (`NA`, `Exempt`, `1111`, `8888`, `9999`); identifiers stay text (D-017). No code recoding, filters, flags or target: Daniel decides those during EDA.
 - `marts/lender_stats.sql` — per `lei` × metro × year × loan_type × loan_purpose: applications, approval rate, median loan, median income, share by DTI band. Only lenders with ≥ 30 applications in a cell.
 - `marts/metro_denial_rates.sql` — denial rates by metro × year × loan_type × race × sex.
 - `marts/fairness_gaps.sql` — raw gaps vs a reference group, by metro and year.

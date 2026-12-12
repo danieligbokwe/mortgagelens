@@ -133,21 +133,22 @@ lr_pipe = make_pipeline(preprocess_pipeline, LogisticRegression(max_iter=1000))
 ## 7. Python modules (`src/mortgagelens/`)
 
 ```python
-"""Clean raw HMDA loan-level rows into a typed modeling table.
+"""Convert validated HMDA downloads to Parquet and load them into DuckDB.
 
-Reads:  data/interim/lar_{state}_{year}.parquet
-Writes: data/processed/lar_clean.parquet
+Reads:  data/raw/lar_{state}_{year}.csv
+Writes: data/interim/lar_{state}_{year}.parquet, data/hmda.duckdb
 """
 
 
-def replace_sentinels(lar: pd.DataFrame) -> pd.DataFrame:
-    """Convert HMDA sentinel codes (1111 Exempt, 8888/9999 N/A) to NaN.
+def convert_lar_to_parquet(csv_path: Path, parquet_path: Path) -> Path:
+    """Write one LAR CSV as Parquet, keeping every column as text.
 
     Args:
-        lar: Raw loan-level rows with original column names.
+        csv_path: A downloaded file that passed validation.
+        parquet_path: Where to write the Parquet copy.
 
     Returns:
-        A copy with sentinel values replaced by NaN.
+        The path of the Parquet file.
     """
 ```
 
@@ -165,6 +166,6 @@ def replace_sentinels(lar: pd.DataFrame) -> pd.DataFrame:
 
 ## 9. Tests
 
-- `tests/test_<module>.py`, one test per rule in `clean.py` and `features.py`.
+- `tests/test_<module>.py`, one test per cleaning rule in `sql/` (D-015) and per rule in `features.py`.
 - A test that fails if any banned (post-decision) column reaches the feature matrix.
 - Small real-data fixture: `tests/fixtures/sample_lar.csv` (< 1,000 rows).

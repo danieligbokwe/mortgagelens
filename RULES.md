@@ -60,6 +60,9 @@ Goal: a GitHub contribution graph that shows steady, real work every day. Recrui
 - 3.7 Tools: `ruff` for lint and format, `pytest` for tests. Code is not done until both pass.
 - 3.8 No dead code, commented-out blocks, or leftover debug prints in `main`.
 - 3.9 (2026-12-12) All project settings live in `src/mortgagelens/config.py`: paths, URLs, tolerances, thresholds, retry limits and other `UPPER_SNAKE` constants. Other modules import them from there and define no module-level constants of their own. Name each one for exactly what it counts (`MAX_ATTEMPTS`, not `MAX_RETRIES`, if it includes the first try).
+- 3.10 (2026-12-12) When a change makes a comment, doc line or logged decision wrong, the same change fixes it. Before handing off, search for the decision IDs and terms the change touches.
+- 3.11 (2026-12-12) Code written only to work around a tool's quirk says in a comment what would break without it ("without this, X fails because Y"), not just what it does.
+- 3.12 (2026-12-12) Every hard-coded number in a test gets a one-line comment saying what it counts and where it comes from.
 
 ## 4. Structure: make it obvious what happens where
 
