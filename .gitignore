@@ -4,10 +4,10 @@ data/
 *.duckdb.wal
 *.parquet
 
-# Course materials and books are copyrighted; they live outside the repo (see CLAUDE.md)
+# Course materials and books are copyrighted, so they stay outside the repo
 RESOURCES/
 
-# Trained models: rebuilt by `uv run mortgagelens train` (D-012)
+# Trained models: rebuilt by `uv run mortgagelens train`
 models/
 
 # Secrets and local settings

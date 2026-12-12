@@ -8,11 +8,11 @@
 --   code. action_taken is what happened to the application: 1 loan originated, 2 approved
 --   but not accepted, 3 denied, 4 withdrawn by the applicant, 5 closed as incomplete,
 --   6 loan purchased from another lender, 7-8 preapproval requests (denied / approved but
---   not accepted). Daniel keeps or removes codes 4-8 during EDA (exploratory data
---   analysis; D-016), not here.
+--   not accepted). Codes 4-8 stay here and are removed during EDA (exploratory
+--   data analysis), where the rows each removal drops can be counted first.
 -- Sources: raw_lar (view over data/interim/lar_{state}_{year}.parquet, all text).
 --
--- Only two changes are made (Decision D-017):
+-- Only two changes are made:
 --   1. Hyphens in column names become underscores ("derived_msa-md" -> derived_msa_md,
 --      "co-applicant_age" -> co_applicant_age, "aus-1" -> aus_1, ...).
 --   2. Columns holding no placeholder codes (NA, Exempt, 1111, 8888, 9999) in the MA
@@ -22,15 +22,13 @@
 --      co-applicant, in age columns).
 -- Identifiers (lei, derived_msa_md, county_code, census_tract) stay text: they are labels,
 -- not quantities, and county and tract codes must keep any leading zeros (e.g. 01001).
--- Every other column stays exactly as reported, as text, codes included: Daniel decides
--- how to treat each code, column by column, during EDA (D-017). See
--- docs/PROJECT_BRIEF.md, section 3, Glossary, for the terms above.
+-- Every other column stays exactly as reported, as text, codes included: how to treat each
+-- code is decided column by column during EDA.
 --
 -- The casts are strict (cast, not try_cast) on purpose: if a new state or year brings a
 -- code such as 'NA' into one of the numeric columns, reading stg_lar fails with a
 -- conversion error naming the column, instead of the code silently becoming NULL.
--- DuckDB is not covered by the BA 810 materials; this follows the DuckDB docs on CAST
--- (RULES.md 2.3).
+-- DuckDB is not covered by the BA 810 materials; this follows the DuckDB docs on CAST.
 
 create or replace view stg_lar as
 select
@@ -123,7 +121,7 @@ select
     initially_payable_to_institution,
     -- aus_1 stays text while aus_2..aus_5 are integers: aus-1 holds 1111 (Exempt, for small
     -- lenders) in 22,377 rows of MA 2024-2025 raw_lar (counted 2026-12-12), while aus-2..5
-    -- hold only real codes or blanks (D-017)
+    -- hold only real codes or blanks
     "aus-1" as aus_1,
     cast("aus-2" as integer) as aus_2,
     cast("aus-3" as integer) as aus_3,
@@ -131,7 +129,7 @@ select
     cast("aus-5" as integer) as aus_5,
     -- denial_reason_1 stays text while denial_reason_2..4 are integers: denial_reason-1
     -- holds 1111 (Exempt, for small lenders) in 20,961 rows of MA 2024-2025 raw_lar
-    -- (counted 2026-12-12), while 2..4 hold only real codes or blanks (D-017)
+    -- (counted 2026-12-12), while 2..4 hold only real codes or blanks
     "denial_reason-1" as denial_reason_1,
     cast("denial_reason-2" as integer) as denial_reason_2,
     cast("denial_reason-3" as integer) as denial_reason_3,
@@ -142,7 +140,7 @@ select
     cast(tract_to_msa_income_percentage as double) as tract_to_msa_income_percentage,
     -- tract_owner_occupied_units stays text while the other tract counts are integers: it
     -- holds 1111 in 684 rows of MA 2024-2025 raw_lar (counted 2026-12-12). There 1111 is
-    -- probably a real count of homes, but any column holding 1111 stays text (D-017)
+    -- probably a real count of homes, but any column holding 1111 stays text
     tract_owner_occupied_units,
     cast(tract_one_to_four_family_homes as integer) as tract_one_to_four_family_homes,
     cast(tract_median_age_of_housing_units as integer) as tract_median_age_of_housing_units

@@ -1,18 +1,18 @@
 """Download HMDA loan-level rows, lender names and API counts, and check they agree.
 
 HMDA (Home Mortgage Disclosure Act) data is the public record of US mortgage applications.
-The LAR (Loan/Application Register) is HMDA's file with one row per mortgage application
-(see docs/PROJECT_BRIEF.md, Glossary). This module downloads the LAR for one state and
-year, plus the lender list, from the HMDA Data Browser API, then validates each download.
+The LAR (Loan/Application Register) is HMDA's file with one row per mortgage application.
+This module downloads the LAR for one state and year, plus the lender list, from the HMDA
+Data Browser API, then validates each download.
 
-Why validate: the API publishes its own row count and total loan amount for each outcome
-code (`action_taken`: 1 originated, 3 denied, ...; full list in config.ACTION_CODES and
-the Glossary). The CSV's rows are grouped by `action_taken` and compared with those
-numbers. Matching both shows the download is complete, not cut off or corrupted.
+Why validate: the API publishes its own row count and total loan amount for each outcome code
+(`action_taken`: 1 originated, 3 denied, ...; full list in config.ACTION_CODES). The CSV's rows
+are grouped by `action_taken` and compared with those numbers. Matching both shows the download
+is complete, not cut off or corrupted.
 
 The HMDA API is not covered by the BA 810 materials, so this module follows the API's
 official docs (https://ffiec.cfpb.gov/documentation/api/data-browser/) and the httpx and
-DuckDB docs, using their simplest standard calls (RULES.md 2.3).
+DuckDB docs, using their simplest standard calls.
 
 Reads:  the HMDA Data Browser API (csv, filers and aggregations endpoints).
 Writes: data/raw/lar_{state}_{year}.csv (renamed to .csv.invalid if validation fails),
@@ -48,7 +48,7 @@ def build_query_params(state: str, year: int) -> dict[str, str]:
     Returns:
         Query parameters shared by the csv and aggregations endpoints.
     """
-    # Decision D-009: ask for all action codes 1-8 so the raw layer mirrors the API
+    # Ask for all action codes 1-8 so the raw layer mirrors the API
     action_codes = ",".join(str(code) for code in config.ACTION_CODES)
     return {"states": state, "years": str(year), "actions_taken": action_codes}
 
@@ -158,8 +158,7 @@ def download_filers(year: int) -> Path:
     """Download the lender list for one year.
 
     Each lender is identified in the LAR only by its LEI (Legal Entity Identifier, a
-    20-character global ID for a company; see docs/PROJECT_BRIEF.md, Glossary); this list
-    maps each LEI to the lender's name.
+    20-character global ID for a company); this list maps each LEI to the lender's name.
 
     Args:
         year: HMDA activity year, e.g. 2025.

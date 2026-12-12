@@ -1,11 +1,11 @@
-"""Command-line entry point: `uv run mortgagelens <command>` (Decision D-012).
+"""Command-line entry point: `uv run mortgagelens <command>`.
 
 Commands:
     data  Download HMDA rows and lender names per state and year, check the downloads
           against the API's own counts, convert them to Parquet, load them into DuckDB
           and build the staging view stg_lar: the raw rows with snake_case names, and
           numbers for columns holding no placeholder codes (NA, Exempt, 1111, 8888,
-          9999) in the MA 2024-2025 data (Decision D-017).
+          9999) in the MA 2024-2025 data.
 
 Reads:  command-line arguments; defaults from mortgagelens.config.
 Writes: for `data`: data/raw/lar_{state}_{year}.csv, data/raw/filers_{year}.json,
@@ -77,7 +77,7 @@ def build_warehouse(validated_rows: dict[tuple[str, int], int]) -> None:
         load.create_raw_views(con, config.INTERIM_DIR)
         load.check_row_counts(con, "raw_lar", validated_rows)
         clean.build_staging(con)
-        # Staging only renames and types columns (Decision D-017): it must keep every row
+        # Staging only renames and types columns, so it must keep every row
         load.check_row_counts(con, "stg_lar", validated_rows)
 
 

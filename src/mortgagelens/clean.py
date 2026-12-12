@@ -1,19 +1,18 @@
-"""Run the cleaning SQL files in sql/ (no cleaning logic lives in Python; D-015).
+"""Run the cleaning SQL files in sql/ (no cleaning logic lives in Python).
 
-Decision D-015: every cleaning rule lives in a SQL file under sql/, and DuckDB applies it
-to the full data without loading it into memory. This module only runs those files; it
-holds no cleaning logic of its own, so each rule exists in exactly one place.
+Every cleaning rule lives in a SQL file under sql/, and DuckDB applies it to the full data
+without loading it into memory. This module only runs those files; it holds no cleaning
+logic of its own, so each rule exists in exactly one place.
 
 Today the only file is sql/staging/stg_lar.sql, which keeps the raw LAR rows (HMDA's
 Loan/Application Register, one row per mortgage application) as reported, with
 snake_case column names, and numbers for columns holding no placeholder codes (NA,
-Exempt, 1111, 8888, 9999) in the MA 2024-2025 data (Decision D-017). Further
-cleaning steps are added as SQL files once Daniel decides them during EDA. What the SQL
-does is tested in tests/test_clean.py against real rows. See docs/PROJECT_BRIEF.md,
-section 3, Glossary, for HMDA terms.
+Exempt, 1111, 8888, 9999) in the MA 2024-2025 data. Further cleaning steps are added as
+SQL files once they are chosen during exploratory analysis. What the SQL does is tested in
+tests/test_clean.py against real rows.
 
 DuckDB is not covered by the BA 810 materials, so this follows the DuckDB Python docs
-(https://duckdb.org/docs/api/python/overview) (RULES.md 2.3).
+(https://duckdb.org/docs/api/python/overview).
 
 Reads:  sql/staging/stg_lar.sql; the raw_lar view in the given DuckDB connection.
 Writes: the stg_lar view in that connection (e.g. in data/hmda.duckdb).

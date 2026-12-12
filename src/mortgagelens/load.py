@@ -2,16 +2,16 @@
 
 The LAR (Loan/Application Register) is HMDA's file with one row per mortgage application;
 the filers list maps each lender's LEI (Legal Entity Identifier, its 20-character ID) to
-its name (see docs/PROJECT_BRIEF.md, section 3, Glossary).
+its name.
 
 Parquet is a compressed, column-based file format: DuckDB reads it far faster than CSV.
 Every LAR column is kept as text (VARCHAR) here, so the interim files are a faithful copy
 of the download; storing code-free columns as numbers is the staging step's job
-(sql/staging/stg_lar.sql, run by mortgagelens.clean; Decision D-017).
+(sql/staging/stg_lar.sql, run by mortgagelens.clean).
 
 DuckDB is not covered by the BA 810 materials, so this module follows the DuckDB docs
 (https://duckdb.org/docs/data/parquet/overview, .../data/json/overview) and uses their
-simplest standard calls (RULES.md 2.3).
+simplest standard calls.
 
 Reads:  data/raw/lar_{state}_{year}.csv, data/raw/filers_{year}.json
 Writes: data/interim/lar_{state}_{year}.parquet, data/interim/filers_{year}.parquet,
@@ -127,7 +127,7 @@ def convert_filers_to_parquet(json_path: Path, parquet_path: Path) -> Path:
 
     The API returns {"institutions": [{"lei", "name", "count", "period"}, ...]}: period is
     the activity year and count is the lender's nationwide number of LAR rows that year.
-    All four fields are kept, so the raw layer stays a faithful copy (Decision D-009).
+    All four fields are kept, so the raw layer stays a faithful copy.
     Skips the work if the Parquet file is newer than the JSON.
 
     Args:

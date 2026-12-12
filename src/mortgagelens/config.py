@@ -1,7 +1,7 @@
 """Project-wide paths, settings and constants, in one place so no function hard-codes them.
 
 HMDA (Home Mortgage Disclosure Act) is the US law that makes most mortgage lenders publish
-a record of every application they receive (see docs/PROJECT_BRIEF.md, Glossary).
+a record of every application they receive.
 
 Reads:  nothing.
 Writes: nothing.
@@ -28,17 +28,17 @@ PARQUET_COMPRESSION = "zstd"
 # HMDA Data Browser API (FFIEC/CFPB); public, no key needed
 API_BASE_URL = "https://ffiec.cfpb.gov/v2/data-browser-api/view/"
 
-# Default scope for `mortgagelens data`: one state until the pipeline is proven (CLAUDE.md)
+# Default scope for `mortgagelens data`: one state until the pipeline is proven
 STATES = ("MA",)
 YEARS = (2024, 2025)
 
-# action_taken is the outcome of each application (see docs/PROJECT_BRIEF.md, Glossary):
+# action_taken is the outcome of each application:
 #   1 loan originated                  5 file closed for incompleteness
 #   2 approved but not accepted        6 purchased loan (bought from another lender)
 #   3 application denied               7 preapproval request denied
 #   4 application withdrawn            8 preapproval request approved but not accepted
-# Decision D-009: download every code. Codes 4-8 stay in stg_lar too; Daniel removes them
-# himself during EDA, where he sees how many rows that drops (D-016)
+# Download every code so the raw copy stays complete. Codes 4-8 stay in stg_lar too; they
+# are removed later, during exploratory analysis, once the row counts are in view
 ACTION_CODES = (1, 2, 3, 4, 5, 6, 7, 8)
 
 # Network: a state-year CSV streams for minutes, so only the connect step gets a short timeout
@@ -59,7 +59,7 @@ FIRST_RETRY_WAIT_SECONDS = 5.0
 # absorbs formatting noise: one missing loan moves a total by at least $5,000.
 LOAN_AMOUNT_SUM_TOLERANCE_DOLLARS = 0.5
 
-# Seeds: random_state=42 for samplers and models, as in the BA 810 labs (RULES.md 3.6)
+# Seeds: random_state=42 for samplers and models, as in the BA 810 labs
 RANDOM_STATE = 42
 
 # Test fixture: real rows sampled from one download by scripts/make_sample_fixture.py.
