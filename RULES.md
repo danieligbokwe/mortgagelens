@@ -59,6 +59,7 @@ Goal: a GitHub contribution graph that shows steady, real work every day. Recrui
 - 3.6 Code must run from a clean clone with the documented commands (`uv run mortgagelens data`, `uv run mortgagelens train`, `uv run mortgagelens app`; Decision D-012). Pin dependencies. Seed every random process (`random_state=0` for splits, `random_state=42` for samplers and models, as in the labs).
 - 3.7 Tools: `ruff` for lint and format, `pytest` for tests. Code is not done until both pass.
 - 3.8 No dead code, commented-out blocks, or leftover debug prints in `main`.
+- 3.9 (2026-12-12) All project settings live in `src/mortgagelens/config.py`: paths, URLs, tolerances, thresholds, retry limits and other `UPPER_SNAKE` constants. Other modules import them from there and define no module-level constants of their own. Name each one for exactly what it counts (`MAX_ATTEMPTS`, not `MAX_RETRIES`, if it includes the first try).
 
 ## 4. Structure: make it obvious what happens where
 
@@ -75,6 +76,7 @@ Goal: a GitHub contribution graph that shows steady, real work every day. Recrui
 - 4.4 Every code cell starts with a one-line comment naming its step (`# Split by year: train 2023-2024, test 2025`). Every important output is followed by a markdown cell interpreting it ("Denial rates climb from 12% to 41% as DTI passes 45%...").
 - 4.5 Notebooks explore; `src/` is production. Once logic is reused or feeds the app, move it into `src/mortgagelens/` and import it.
 - 4.6 Break concepts down. When a step uses an idea a reader may not know (calibration, SMOTE, adjusted odds ratio, leakage), add a short plain-English explanation the first time it appears.
+- 4.7 (2026-12-12) Explain every HMDA term and code (LAR, LEI, `action_taken` codes, MSA/MD, CLTV, DTI, "Exempt" ...) the first time it appears in a module or notebook: a one-line meaning plus a pointer to the glossary in `docs/PROJECT_BRIEF.md` section 3. A new term goes into the glossary first, then into code.
 
 ## 5. Data and modeling integrity
 

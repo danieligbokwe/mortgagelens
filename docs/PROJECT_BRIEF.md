@@ -100,6 +100,26 @@ Note several names contain hyphens (`derived_msa-md`, `open-end_line_of_credit`,
 - **Process:** `submission_of_application`, `initially_payable_to_institution`, `aus-1..5`, `denial_reason-1..4`
 - **Census tract context:** `tract_population`, `tract_minority_population_percent`, `ffiec_msa_md_median_family_income`, `tract_to_msa_income_percentage`, `tract_owner_occupied_units`, `tract_one_to_four_family_homes`, `tract_median_age_of_housing_units`
 
+### Glossary
+
+Plain-English meanings of the HMDA terms used in code, notebooks and the app (RULES.md 4.7). Modules and notebooks link here the first time they use a term.
+
+| Term | Meaning |
+|---|---|
+| **HMDA** | Home Mortgage Disclosure Act: the US law that makes most mortgage lenders publish a record of every application they receive. |
+| **LAR** | Loan/Application Register: HMDA's file with one row per mortgage application. |
+| **`action_taken`** | What happened to the application: 1 loan originated, 2 approved but not accepted, 3 denied, 4 withdrawn by the applicant, 5 closed as incomplete, 6 loan purchased from another institution, 7 preapproval request denied, 8 preapproval approved but not accepted. |
+| **Origination** | The loan was approved and actually made (`action_taken` = 1). |
+| **LEI** | Legal Entity Identifier: the 20-character ID each lender reports under; the `filers` endpoint maps it to the lender's name. |
+| **MSA/MD** | Metropolitan Statistical Area / Metropolitan Division: the Census definition of a metro area (`derived_msa-md`, e.g. 14460 Boston). |
+| **Census tract** | A small Census neighborhood of roughly 4,000 people; the `tract_*` fields describe it. |
+| **LTV / CLTV** | (Combined) loan-to-value: the loan(s) divided by the property value, in percent. The public file's `loan_to_value_ratio` is the combined LTV. |
+| **DTI** | Debt-to-income ratio: monthly debt payments divided by monthly income; reported in bins such as `30%-<36%`. |
+| **Exempt** | Small lenders may skip some fields under a 2018 rule; those cells say `Exempt` (or `1111` in code fields), which is different from "not applicable". |
+| **Lien status** | 1 = first lien (the main mortgage on the home); 2 = a second loan behind it. |
+| **Conventional / FHA / VA / USDA** | `loan_type` 1–4: a private loan, or one insured by the Federal Housing Administration, Veterans Affairs, or the Department of Agriculture. |
+| **Denial reason** | The lender's stated reason for a denial (`denial_reason-1..4`); recorded after the decision, so never a model feature. |
+
 ### Codes you'll use most
 
 - `action_taken`: 1 originated, 2 approved not accepted, 3 denied, 4 withdrawn, 5 incomplete, 6 purchased, 7 preapproval denied, 8 preapproval approved not accepted
