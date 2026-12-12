@@ -40,6 +40,7 @@ Goal: a GitHub contribution graph that shows steady, real work every day. Recrui
 - 1.5 Work on a short-lived branch per milestone step (`feat/ingest-ma`, `model/baseline-logit`), merge to `main` when tests pass. Each merged pull request gets a short description of what changed and why.
 - 1.6 Never commit data files, `.env`, API keys, model binaries over 50 MB, or notebook outputs containing raw rows of data beyond a small sample.
 - 1.7 At the start of each session, run `git status` and `git log --oneline -5`, and say what's unfinished from last time.
+- 1.8 (2026-12-12) Commits, pull requests and repo files never credit Claude or any AI tool as author, co-author or contributor: no `Co-Authored-By` trailers, no "Generated with" footers. Daniel is the only author.
 
 ## 2. Ground everything in Daniel's own materials
 
@@ -55,7 +56,7 @@ Goal: a GitHub contribution graph that shows steady, real work every day. Recrui
 - 3.3 Every module starts with a docstring that says what it does, what it reads, and what it writes. Every public function has a docstring with Args / Returns, and type hints.
 - 3.4 Functions do one thing and stay short (aim for under ~40 lines). Split anything longer into named steps.
 - 3.5 Comments explain **why**, not what. Put the comment on the line above the code it explains.
-- 3.6 Code must run from a clean clone with the documented commands (`make data`, `make train`, `make app`). Pin dependencies. Seed every random process (`random_state=0` for splits, `random_state=42` for samplers and models, as in the labs).
+- 3.6 Code must run from a clean clone with the documented commands (`uv run mortgagelens data`, `uv run mortgagelens train`, `uv run mortgagelens app`; Decision D-012). Pin dependencies. Seed every random process (`random_state=0` for splits, `random_state=42` for samplers and models, as in the labs).
 - 3.7 Tools: `ruff` for lint and format, `pytest` for tests. Code is not done until both pass.
 - 3.8 No dead code, commented-out blocks, or leftover debug prints in `main`.
 

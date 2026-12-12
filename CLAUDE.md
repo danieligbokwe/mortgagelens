@@ -102,7 +102,6 @@ mortgagelens/
   docs/DECISIONS.md         # decisions Daniel approved
   docs/MODEL_CARD.md
   pyproject.toml
-  Makefile                  # make data / make features / make train / make app
   data/                     # gitignored: raw/, interim/, processed/, hmda.duckdb
   sql/
     staging/stg_lar.sql     # typed + cleaned view over raw parquet
@@ -110,6 +109,8 @@ mortgagelens/
     marts/metro_denial_rates.sql
     marts/fairness_gaps.sql
   src/mortgagelens/
+    cli.py                  # `mortgagelens` command: data / train / app (Decision D-012)
+    config.py               # paths, API base URL, states, years
     ingest.py               # Data Browser API downloader (resumable, per state/year)
     clean.py                # sentinel handling, binning, type casting
     features.py             # sklearn ColumnTransformer + custom transformers
@@ -125,10 +126,12 @@ mortgagelens/
 
 ## Commands (create these as the repo grows)
 
-- `make data STATES=MA YEARS=2024,2025` — download + convert to Parquet + load DuckDB
-- `make train` — train, tune, evaluate; writes `models/` and `reports/metrics.json`
-- `make app` — run API + front end locally
-- `pytest -q` — tests
+One command-line entry point, run through `uv` so it works the same on Windows and in CI (Decision D-012):
+
+- `uv run mortgagelens data --states MA --years 2024,2025` — download, validate against the API, convert to Parquet, load DuckDB
+- `uv run mortgagelens train` — train, tune, evaluate; writes `models/` and `reports/metrics.json`
+- `uv run mortgagelens app` — run API + front end locally
+- `uv run pytest -q` — tests
 
 ## Conventions for agents (full list in `RULES.md`)
 
