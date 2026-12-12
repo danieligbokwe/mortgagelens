@@ -33,3 +33,11 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Private planning files: working notes for the project, not part of the published output
+CLAUDE.md
+RULES.md
+docs/DECISIONS.md
+docs/STYLE_GUIDE.md
+docs/PROJECT_BRIEF.md
+.claude/
