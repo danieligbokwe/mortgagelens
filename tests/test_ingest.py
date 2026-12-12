@@ -5,7 +5,7 @@ No network. Two kinds of real data are used:
   2024 and one for 2025, copied verbatim on 2026-12-12;
 - tests/fixtures/sample_lar.csv, 500 real MA 2025 rows built by
   scripts/make_sample_fixture.py. Expected values for it are computed here with Python's
-  csv module, a different method from the DuckDB query under test.
+  csv module, a different method from the pandas code under test.
 """
 
 import csv
@@ -112,8 +112,12 @@ def test_parse_aggregations_totals_match_published_counts(
     counts_2024, _ = ingest.parse_aggregations(ma_2024_aggregations)
     counts_2025, sums_2025 = ingest.parse_aggregations(ma_2025_aggregations)
 
+    # Totals over all 8 action codes, from the API for MA, copied 2026-12-12: 215,072 rows in
+    # 2024 and 247,149 in 2025
     assert sum(counts_2024.values()) == 215_072
     assert sum(counts_2025.values()) == 247_149
+    # MA 2025 denials (code 3): 35,105 applications whose loan amounts add up to
+    # $10,487,815,000 (the API writes it as 1.0487815E10)
     assert counts_2025["3"] == 35_105
     assert sums_2025["3"] == 10_487_815_000
 
@@ -179,6 +183,7 @@ def test_fixture_has_every_action_code_and_all_columns():
     header, data_rows = rows[0], rows[1:]
     code_index = header.index("action_taken")
 
+    # The public LAR schema has 99 columns
     assert len(header) == 99
     assert len(data_rows) == config.FIXTURE_SAMPLE_ROWS
     assert {row[code_index] for row in data_rows} == {str(code) for code in config.ACTION_CODES}
@@ -238,6 +243,7 @@ def test_with_retries_waits_longer_each_time_then_succeeds(monkeypatch):
         return outcome
 
     assert ingest._with_retries(flaky_action, "test") == "done"
+    # Two failures, so two waits: 5 s (config.FIRST_RETRY_WAIT_SECONDS), then double, 10 s
     assert waits == [5.0, 10.0]
 
 
@@ -253,6 +259,7 @@ def test_with_retries_gives_up_after_max_attempts(monkeypatch):
     with pytest.raises(httpx.HTTPStatusError):
         ingest._with_retries(always_down, "test")
     assert len(calls) == config.MAX_ATTEMPTS
+    # MAX_ATTEMPTS is 4, so 3 waits: 5 s, 10 s and 20 s, each double the one before
     assert waits == [5.0, 10.0, 20.0]
 
 

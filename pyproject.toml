@@ -5,10 +5,12 @@ description = "Mortgage approval odds and approval-gap analysis from public HMDA
 readme = "README.md"
 # Python 3.14: every library the project uses installs and runs on it
 requires-python = ">=3.14,<3.15"
-# httpx downloads from the HMDA API; duckdb reads the CSVs and runs the SQL
+# httpx downloads from the HMDA API; pandas reads, cleans and saves the tables; pyarrow is
+# the engine pandas uses to read and write Parquet files
 dependencies = [
-    "duckdb>=2.0.1",
     "httpx>=0.29.0",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
 ]
 
 # Installs the `mortgagelens` command, so the whole data build is `uv run mortgagelens data`
@@ -22,12 +24,11 @@ requires = ["uv_build>=0.10.5,<0.11"]
 build-backend = "uv_build"
 
 [dependency-groups]
-# pandas, matplotlib and jupyter are for the notebooks only, so they sit in dev
-# and the future API image does not carry them. jupyter already brings nbconvert and ipykernel.
+# matplotlib and jupyter are for the notebooks only, so they sit in dev and the future
+# API image does not carry them. jupyter already brings nbconvert and ipykernel.
 dev = [
     "jupyter>=1.1.1",
     "matplotlib>=3.11.2",
-    "pandas>=3.1.2",
     "pytest",
     "ruff",
 ]
