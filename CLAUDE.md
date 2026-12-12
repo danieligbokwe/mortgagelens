@@ -23,7 +23,9 @@ Workflow for each unit of work: agree the plan and any decisions with Daniel →
 
 ## Course materials
 
-`COURSE_MATERIALS_DIR = C:\Users\danie\OneDrive\Documents\BU MSBA COURSES\ANALYTICS PROJECTS\MortgageLens\RESOURCES` — Daniel's BA 810 lab notebooks (Labs 2–12), lecture slides, HW2 notebook, and books (ISLP, Hands-On ML, Practical Statistics for Data Scientists, Storytelling with Data). Ground methods and code style in these first (`RULES.md` section 2).
+`COURSE_MATERIALS_DIR = C:\Users\danie\OneDrive\Documents\BU MSBA COURSES\ANALYTICS PROJECTS\MortgageLens\RESOURCES` — Daniel's BA 810 lab notebooks (Labs 2–12), lecture slides, HW2 notebook, and books (ISLP, Hands-On ML, Practical Statistics for Data Scientists, Storytelling with Data). Ground methods and code style in these first (`RULES.md` section 2). The materials stay in OneDrive, outside the repo, because they are copyrighted; never copy them into the repo (Decision D-004).
+
+The repo itself lives at `C:\dev\mortgagelens`, outside OneDrive, so multi-GB data files and the DuckDB warehouse don't fight with sync (Decision D-004).
 
 ## What this project is
 
@@ -52,7 +54,7 @@ HMDA loan-level data, 2018–2025, from the FFIEC Data Browser API. No key neede
 | 2025 | 13,543,606 | 6,827,891 | 417,961 | 2,115,090 |
 | 2024 | 12,259,199 | 6,197,085 | 361,232 | 2,103,462 |
 
-Proposed modeling target (confirm with Daniel, then log as a decision): `approved = action_taken in (1, 2)` vs `denied = action_taken == 3`. Drop 4–8 (withdrawn, incomplete, purchased loans, preapprovals). That leaves ~9.4M rows per year nationally with a ~23% denial rate, so class imbalance matters.
+Modeling target (Decision D-002): `denied = 1` if `action_taken == 3`, `denied = 0` if `action_taken in (1, 2)`. Drop 4–8 (withdrawn, incomplete, purchased loans, preapprovals). The rare class (denial) is the positive class, as in the BA 810 labs; the app shows approval odds as 1 − p(denied). That leaves ~9.4M rows per year nationally with a ~23% denial rate, so class imbalance matters.
 
 API base: `https://ffiec.cfpb.gov/v2/data-browser-api/view/`
 - Raw rows for a state: `csv?states=MA&years=2025&actions_taken=1,2,3`
@@ -64,19 +66,19 @@ Start with **one or a few states** (e.g. MA, then NY, CA, TX). Do not download t
 
 ## Leakage: allowed vs banned features
 
-**Allowed (known at application):** `loan_type`, `loan_purpose`, `lien_status`, `loan_amount`, `loan_term`, `property_value`, `combined_loan_to_value_ratio`*, `income`, `debt_to_income_ratio`, `occupancy_type`, `total_units`, `construction_method`, `open-end_line_of_credit`, `business_or_commercial_purpose`, `preapproval`, `submission_of_application`, `applicant_age` (binned), `derived_msa-md`, `county_code`, `census_tract`, tract fields (`tract_minority_population_percent`, `tract_to_msa_income_percentage`, `ffiec_msa_md_median_family_income`, `tract_owner_occupied_units`, `tract_median_age_of_housing_units`), `lei` (lender).
+**Allowed (known at application):** `loan_type`, `loan_purpose`, `lien_status`, `loan_amount`, `loan_term`, `property_value`, `combined_loan_to_value_ratio`*, `income`, `debt_to_income_ratio`, `occupancy_type`, `total_units`, `construction_method`, `open-end_line_of_credit`, `business_or_commercial_purpose`, `preapproval`, `submission_of_application`, `derived_msa-md`, `county_code`, `census_tract`, tract fields (`tract_minority_population_percent`, `tract_to_msa_income_percentage`, `ffiec_msa_md_median_family_income`, `tract_owner_occupied_units`, `tract_median_age_of_housing_units`), `lei` (lender).
 
 \* CLTV and DTI are often missing/"Exempt" for denied apps at some lenders. Check missingness by `action_taken` before trusting them; missingness that differs by outcome is itself leakage.
 
 **Banned (set after or because of the decision):** `action_taken` (target), `denial_reason-1..4`, `interest_rate`, `rate_spread`, `hoepa_status`, `total_loan_costs`, `total_points_and_fees`, `origination_charges`, `discount_points`, `lender_credits`, `purchaser_type`, `intro_rate_period`, `prepayment_penalty_term`, any `aus-*` result fields.
 
-**Protected attributes** (`derived_race`, `derived_ethnicity`, `derived_sex`, applicant race/sex/age fields): **not model features**. Use them only in the fairness analysis.
+**Protected attributes** (`derived_race`, `derived_ethnicity`, `derived_sex`, applicant and co-applicant race, ethnicity, sex and age fields, including `applicant_age` and `applicant_age_above_62`): **not model features**. Use them only in the fairness analysis. Age is a protected class under the Equal Credit Opportunity Act, so it is treated like race and sex (Decision D-003).
 
 ## Stack
 
 | Layer | Choice |
 |---|---|
-| Language | Python 3.11+ |
+| Language | Python 3.12, in a project virtual environment managed by `uv` (Decision D-005) |
 | Ingest | `httpx`/`requests` → raw CSV in `data/raw/` (gitignored) → Parquet |
 | Warehouse | **DuckDB** locally (`data/hmda.duckdb`); SQL models in `sql/` |
 | Hosted DB (app) | Neon Postgres free tier (1 GB/project) holding only aggregated tables + lender stats, *or* ship a small DuckDB/Parquet file with the API |
