@@ -37,8 +37,8 @@ YEARS = (2024, 2025)
 #   2 approved but not accepted        6 purchased loan (bought from another lender)
 #   3 application denied               7 preapproval request denied
 #   4 application withdrawn            8 preapproval request approved but not accepted
-# download every code. Codes 4-8 stay in stg_lar too; EDA removes them
-# himself during EDA, where he sees how many rows that drops
+# Download every code so the raw copy stays complete. Codes 4-8 stay in stg_lar too; they
+# are removed later, during exploratory analysis, once the row counts are in view
 ACTION_CODES = (1, 2, 3, 4, 5, 6, 7, 8)
 
 # Network: a state-year CSV streams for minutes, so only the connect step gets a short timeout

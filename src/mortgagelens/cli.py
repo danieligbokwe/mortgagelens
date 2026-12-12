@@ -77,7 +77,7 @@ def build_warehouse(validated_rows: dict[tuple[str, int], int]) -> None:
         load.create_raw_views(con, config.INTERIM_DIR)
         load.check_row_counts(con, "raw_lar", validated_rows)
         clean.build_staging(con)
-        # Staging only renames and types columns: it must keep every row
+        # Staging only renames and types columns, so it must keep every row
         load.check_row_counts(con, "stg_lar", validated_rows)
 
 

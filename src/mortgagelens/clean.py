@@ -1,15 +1,15 @@
 """Run the cleaning SQL files in sql/ (no cleaning logic lives in Python).
 
-Every cleaning rule lives in a SQL file under sql/, and DuckDB applies it
-to the full data without loading it into memory. This module only runs those files; it
-holds no cleaning logic of its own, so each rule exists in exactly one place.
+Every cleaning rule lives in a SQL file under sql/, and DuckDB applies it to the full data
+without loading it into memory. This module only runs those files; it holds no cleaning
+logic of its own, so each rule exists in exactly one place.
 
 Today the only file is sql/staging/stg_lar.sql, which keeps the raw LAR rows (HMDA's
 Loan/Application Register, one row per mortgage application) as reported, with
 snake_case column names, and numbers for columns holding no placeholder codes (NA,
-Exempt, 1111, 8888, 9999) in the MA 2024-2025 data. Further
-cleaning steps are added as SQL files once they are decided during EDA. What the SQL
-does is tested in tests/test_clean.py against real rows.
+Exempt, 1111, 8888, 9999) in the MA 2024-2025 data. Further cleaning steps are added as
+SQL files once they are chosen during exploratory analysis. What the SQL does is tested in
+tests/test_clean.py against real rows.
 
 This follows the DuckDB Python docs
 (https://duckdb.org/docs/api/python/overview).

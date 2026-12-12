@@ -1,11 +1,9 @@
 """Build the small real-data test fixture: 500 rows sampled from the MA 2025 HMDA download.
 
-Every action_taken code (the application's outcome)
-gets at least 10 rows, so tests see rare outcomes such as code 7 (preapproval denied, 238 of
-247,149 rows); the remaining rows are split in proportion to each code's share. Rows are
-copied unchanged, with all 99 columns and the header. The random seed is fixed
-(config.RANDOM_STATE = 42), so rerunning gives the same
-file. Sizes and paths come from config.py.
+Every action_taken code (the application's outcome) gets at least 10 rows, so tests see rare
+outcomes such as code 7 (preapproval denied, 238 of 247,149 rows); the remaining rows are split
+in proportion to each code's share. Rows are copied unchanged, with all 99 columns and the
+header. The random seed is fixed (config.RANDOM_STATE = 42), so rerunning gives the same file. Sizes and paths come from config.py.
 
 Run with: uv run python scripts/make_sample_fixture.py  (after `uv run mortgagelens data`)
 

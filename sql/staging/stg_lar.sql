@@ -8,8 +8,8 @@
 --   code. action_taken is what happened to the application: 1 loan originated, 2 approved
 --   but not accepted, 3 denied, 4 withdrawn by the applicant, 5 closed as incomplete,
 --   6 loan purchased from another lender, 7-8 preapproval requests (denied / approved but
---   not accepted). Codes 4-8 are handled during EDA (exploratory data
---   analysis), not here.
+--   not accepted). Codes 4-8 stay here and are removed during EDA (exploratory
+--   data analysis), where the rows each removal drops can be counted first.
 -- Sources: raw_lar (view over data/interim/lar_{state}_{year}.parquet, all text).
 --
 -- Only two changes are made:
@@ -22,14 +22,13 @@
 --      co-applicant, in age columns).
 -- Identifiers (lei, derived_msa_md, county_code, census_tract) stay text: they are labels,
 -- not quantities, and county and tract codes must keep any leading zeros (e.g. 01001).
--- Every other column stays exactly as reported, as text, codes included: each code is
--- handled column by column during EDA.
+-- Every other column stays exactly as reported, as text, codes included: how to treat each
+-- code is decided column by column during EDA.
 --
 -- The casts are strict (cast, not try_cast) on purpose: if a new state or year brings a
 -- code such as 'NA' into one of the numeric columns, reading stg_lar fails with a
 -- conversion error naming the column, instead of the code silently becoming NULL.
--- This follows the DuckDB docs on CAST
---.
+-- This follows the DuckDB docs on CAST.
 
 create or replace view stg_lar as
 select

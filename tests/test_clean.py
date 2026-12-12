@@ -1,10 +1,10 @@
 """Tests for the staging view in sql/staging/stg_lar.sql, run through mortgagelens.clean.
 
-Staging makes only two changes: hyphenated column names become
-snake_case, and columns holding no HMDA placeholder codes become numbers. These tests
-check exactly that, and that nothing else changes: codes such as 'Exempt', 'NA', 1111,
-8888 and 9999 survive as text, no row is lost and no column is added. Placeholder codes
-and action_taken are explained in the HMDA data dictionary.
+Staging makes only two changes: hyphenated column names become snake_case, and columns holding
+no HMDA placeholder codes become numbers. These tests check exactly that, and that nothing else
+changes: codes such as 'Exempt', 'NA', 1111, 8888 and 9999 survive as text, no row is lost and
+no column is added. Placeholder codes and action_taken (the application's outcome) are
+explained in sql/staging/stg_lar.sql.
 
 Each test builds stg_lar from the real SQL file over tests/fixtures/sample_lar.csv (500
 real MA 2025 rows, read as all text like the raw Parquet files). Expected values come
