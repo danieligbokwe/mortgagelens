@@ -11,7 +11,12 @@ dependencies = [
     "httpx>=0.29.0",
 ]
 
-# uv's own build backend installs the src/mortgagelens package
+# Decision D-012: one command-line entry point, `uv run mortgagelens data`
+[project.scripts]
+mortgagelens = "mortgagelens.cli:main"
+
+# uv's own build backend installs the src/mortgagelens package, so `uv run mortgagelens` can
+# find the command defined above
 [build-system]
 requires = ["uv_build>=0.10.5,<0.11"]
 build-backend = "uv_build"

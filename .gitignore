@@ -7,7 +7,7 @@ data/
 # Course materials and books are copyrighted; they live outside the repo (see CLAUDE.md)
 RESOURCES/
 
-# Trained models: rebuilt by `make train`
+# Trained models: rebuilt by `uv run mortgagelens train` (D-012)
 models/
 
 # Secrets and local settings

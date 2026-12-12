@@ -21,6 +21,19 @@ between groups are not proof of discrimination.
 ## Run it locally
 
 ```bash
-uv sync          # creates a Python 3.12 environment with pinned dependencies
-uv run pytest -q # runs the tests
+uv sync                  # creates a Python 3.12 environment with pinned dependencies
+uv run mortgagelens data # downloads Massachusetts 2024 and 2025 HMDA data and checks it
+uv run pytest -q         # runs the tests
+```
+
+`uv run mortgagelens data` downloads every mortgage application for the chosen states and
+years from the official HMDA API, then checks each file against the API's own counts. The
+default (Massachusetts, 2024 and 2025) is about 176 MB and took about a minute on the first
+run; later runs skip files that are already there. Files go to `data/raw/` and are never
+committed.
+
+Other states and years:
+
+```bash
+uv run mortgagelens data --states MA,NY --years 2023,2024,2025
 ```
