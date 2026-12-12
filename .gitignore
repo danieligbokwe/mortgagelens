@@ -1,7 +1,5 @@
-# Data: raw HMDA downloads, intermediate files and the local warehouse never go in git
+# Data: raw HMDA downloads and the Parquet tables built from them never go in git
 data/
-*.duckdb
-*.duckdb.wal
 *.parquet
 
 # Course materials and books are copyrighted, so they stay outside the repo

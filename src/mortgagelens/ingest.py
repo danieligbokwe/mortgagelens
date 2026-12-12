@@ -10,9 +10,8 @@ Why validate: the API publishes its own row count and total loan amount for each
 are grouped by `action_taken` and compared with those numbers. Matching both shows the download
 is complete, not cut off or corrupted.
 
-The HMDA API is not covered by the BA 810 materials, so this module follows the API's
-official docs (https://ffiec.cfpb.gov/documentation/api/data-browser/) and the httpx and
-DuckDB docs, using their simplest standard calls.
+This module follows the official API docs (https://ffiec.cfpb.gov/documentation/api/data-browser/),
+the httpx docs and the pandas docs, using their simplest standard calls.
 
 Reads:  the HMDA Data Browser API (csv, filers and aggregations endpoints).
 Writes: data/raw/lar_{state}_{year}.csv (renamed to .csv.invalid if validation fails),
@@ -26,8 +25,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-import duckdb
 import httpx
+import pandas as pd
 
 from mortgagelens import config
 
@@ -67,7 +66,7 @@ def _is_retryable(error: httpx.HTTPError) -> bool:
     return isinstance(error, httpx.TransportError)
 
 
-# [T] (Python 3.12 generic syntax) says: this returns whatever type `action` returns
+# [T] (Python's generic function syntax) says: this returns whatever type `action` returns
 def _with_retries[T](action: Callable[[], T], description: str) -> T:
     """Run a network action, retrying with exponential backoff on network or server errors.
 
@@ -235,19 +234,21 @@ def summarize_csv(csv_path: Path) -> tuple[dict[str, int], dict[str, float]]:
     Returns:
         (counts, loan_amount_sums), each keyed by action code as a string, e.g. "3".
     """
-    # all_varchar stops DuckDB guessing column types; only loan_amount is cast, to sum it.
-    # $csv_path is a bound parameter: DuckDB fills it in safely from the dict below.
-    query = """
-        select
-            action_taken,
-            count(*) as row_count,
-            sum(cast(loan_amount as double)) as loan_amount_sum
-        from read_csv($csv_path, header = true, all_varchar = true)
-        group by action_taken
-    """
-    rows = duckdb.execute(query, {"csv_path": str(csv_path)}).fetchall()
-    counts = {action_code: row_count for action_code, row_count, _ in rows}
-    loan_amount_sums = {action_code: amount_sum for action_code, _, amount_sum in rows}
+    # Read as text with keep_default_na=False: pandas would otherwise turn the text 'NA' into
+    # a missing value. Blank cells stay "" here (not missing), so a blank action_taken is
+    # still counted as its own group instead of being dropped by groupby. Only the two
+    # columns needed are read, to keep memory small.
+    lar = pd.read_csv(
+        csv_path,
+        usecols=["action_taken", "loan_amount"],
+        dtype=str,
+        keep_default_na=False,
+    )
+    # loan_amount is converted to a decimal here only so it can be summed
+    lar["loan_amount"] = pd.to_numeric(lar["loan_amount"]).astype(float)
+    grouped = lar.groupby("action_taken")
+    counts = grouped.size().astype(int).to_dict()
+    loan_amount_sums = grouped["loan_amount"].sum().to_dict()
     return counts, loan_amount_sums
 
 
