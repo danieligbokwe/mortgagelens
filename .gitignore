@@ -1,0 +1,35 @@
+# Data: raw HMDA downloads, intermediate files and the local warehouse never go in git
+data/
+*.duckdb
+*.duckdb.wal
+*.parquet
+
+# Course materials and books are copyrighted; they live outside the repo (see CLAUDE.md)
+RESOURCES/
+
+# Trained models: rebuilt by `make train`
+models/
+
+# Secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
