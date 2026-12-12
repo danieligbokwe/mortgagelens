@@ -13,6 +13,17 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = REPO_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
+# Interim: the raw files converted to Parquet, still all text (typing happens in staging)
+INTERIM_DIR = DATA_DIR / "interim"
+# Local DuckDB warehouse: views over the Parquet files, then the SQL models in sql/
+DUCKDB_PATH = DATA_DIR / "hmda.duckdb"
+SQL_DIR = REPO_ROOT / "sql"
+STG_LAR_SQL_PATH = SQL_DIR / "staging" / "stg_lar.sql"
+# Parquet compression. DuckDB's default, snappy, is built for speed and shrinks files only
+# moderately; zstd takes a little longer to write but packs repetitive text (the same codes
+# and labels on every row) much tighter, and still reads back quickly. With zstd, MA 2025
+# goes from a 94 MB CSV to a 7.6 MB Parquet file.
+PARQUET_COMPRESSION = "zstd"
 
 # HMDA Data Browser API (FFIEC/CFPB); public, no key needed
 API_BASE_URL = "https://ffiec.cfpb.gov/v2/data-browser-api/view/"
@@ -26,7 +37,8 @@ YEARS = (2024, 2025)
 #   2 approved but not accepted        6 purchased loan (bought from another lender)
 #   3 application denied               7 preapproval request denied
 #   4 application withdrawn            8 preapproval request approved but not accepted
-# download every code; staging drops codes 4-8 later
+# download every code. Codes 4-8 stay in stg_lar too; EDA removes them
+# himself during EDA, where he sees how many rows that drops
 ACTION_CODES = (1, 2, 3, 4, 5, 6, 7, 8)
 
 # Network: a state-year CSV streams for minutes, so only the connect step gets a short timeout
