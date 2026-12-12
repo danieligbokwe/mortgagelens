@@ -38,9 +38,9 @@ Other states and years:
 uv run mortgagelens data --states MA,NY --years 2023,2024,2025
 ```
 
-To re-run the data quality notebook and save its outputs (`PYTHONUTF8=1` is for Windows, so
-the notebook's text is read and written as UTF-8):
+To re-run the EDA notebook and save its outputs (`PYTHONUTF8=1` is for Windows, so the notebook's
+text is read and written as UTF-8):
 
 ```bash
-PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_data_quality.ipynb
+PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
 ```
