@@ -7,7 +7,7 @@ data/
 # Local reference files stay outside the repo
 RESOURCES/
 
-# Trained models: rebuilt by `make train`
+# Trained models: rebuilt by `uv run mortgagelens train`
 models/
 
 # Secrets and local settings
