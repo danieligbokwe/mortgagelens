@@ -187,25 +187,16 @@ TOTAL_UNITS_KEPT = ("1", "2", "3", "4")
 # construction_method: 1 site-built, 2 manufactured home
 CONSTRUCTION_METHOD_KEPT = (1,)
 
-# Columns dropped from the cleaned table. The staged table keeps all 99, so any of them can
-# come back later. Three groups:
+# Columns dropped from the cleaned table, in three groups. The staged table keeps all 99, so
+# any of them can come back later. denial_reason_1..4 stay for exploring why applications
+# were denied; like action_taken, they are outcomes and are never model features.
+#
 # 1. Constant or repeated once the population filters have run, so they add no information:
 #    the filter flags themselves, the manufactured-home fields, multifamily_affordable_units
 #    (only for buildings of 5+ units) and two derived labels: the dwelling type, which is
 #    constant, and the loan product type, which only repeats loan_type once every row is a
 #    first lien.
-# 2. Set during the lender's review or after its decision, so they aren't known when
-#    someone applies: the loan's price (interest rate, rate spread, costs, points, credits,
-#    prepayment penalty, introductory rate period), hoepa_status (a high-cost-loan flag set
-#    from the price), purchaser_type (who bought the loan after it closed) and aus_1..aus_5
-#    (the automated underwriting software the lender ran during its review, part of the
-#    decision process, not something the applicant brings).
-# 3. The applicant and co-applicant race, ethnicity and sex detail fields, and the _observed
-#    flags (whether the lender recorded them from sight or surname). The fairness analysis
-#    uses the derived_race, derived_ethnicity and derived_sex summaries, and the age columns.
-# denial_reason_1..4 stay for exploring why applications were denied; like action_taken,
-# they are outcomes and are never model features.
-CLEANED_DROPPED_COLUMNS = (
+DROPPED_CONSTANT_OR_REPEATED_COLUMNS = (
     "reverse_mortgage",
     "business_or_commercial_purpose",
     "open_end_line_of_credit",
@@ -216,6 +207,14 @@ CLEANED_DROPPED_COLUMNS = (
     "multifamily_affordable_units",
     "derived_dwelling_category",
     "derived_loan_product_type",
+)
+# 2. Set during the lender's review or after its decision, so they aren't known when
+#    someone applies: the loan's price (interest rate, rate spread, costs, points, credits,
+#    prepayment penalty, introductory rate period), hoepa_status (a high-cost-loan flag set
+#    from the price), purchaser_type (who bought the loan after it closed) and aus_1..aus_5
+#    (the automated underwriting software the lender ran during its review, part of the
+#    decision process, not something the applicant brings).
+DROPPED_SET_DURING_REVIEW_COLUMNS = (
     "purchaser_type",
     "interest_rate",
     "rate_spread",
@@ -232,6 +231,11 @@ CLEANED_DROPPED_COLUMNS = (
     "aus_3",
     "aus_4",
     "aus_5",
+)
+# 3. The applicant and co-applicant race, ethnicity and sex detail fields, and the _observed
+#    flags (whether the lender recorded them from sight or surname). The fairness analysis
+#    uses the derived_race, derived_ethnicity and derived_sex summaries, and the age columns.
+DROPPED_DEMOGRAPHIC_DETAIL_COLUMNS = (
     "applicant_ethnicity_1",
     "applicant_ethnicity_2",
     "applicant_ethnicity_3",
@@ -260,6 +264,11 @@ CLEANED_DROPPED_COLUMNS = (
     "co_applicant_sex",
     "applicant_sex_observed",
     "co_applicant_sex_observed",
+)
+CLEANED_DROPPED_COLUMNS = (
+    *DROPPED_CONSTANT_OR_REPEATED_COLUMNS,
+    *DROPPED_SET_DURING_REVIEW_COLUMNS,
+    *DROPPED_DEMOGRAPHIC_DETAIL_COLUMNS,
 )
 
 # The 45 staged columns the cleaned table keeps, in staged order. Cleaning checks that the
@@ -358,17 +367,10 @@ PLACEHOLDER_COLUMNS = (
 #   other_nonamortizing_features: 1 yes, 2 no. Each marks a loan that is not paid down on a
 #   normal schedule: the balance can grow, the first payments cover only interest, or a lump
 #   sum is due at the end.
-# - applicant_credit_score_type and co_applicant_credit_score_type: which credit scoring
-#   model the lender used, e.g. 1 Equifax Beacon 5.0, 2 Experian Fair Isaac, 3 FICO Risk
-#   Score Classic 04, 6 VantageScore 3.0; 9 not applicable, 10 no co-applicant. The score
-#   itself is not public.
-# - submission_of_application: 1 the applicant applied straight to this lender, 2 not (for
-#   example through a broker), 3 not applicable.
-# - initially_payable_to_institution: 1 the loan is payable to this lender at closing, 2 to
-#   another party such as a broker or another lender, 3 not applicable.
-# - denial_reason_1..4: 1 debt-to-income ratio, 2 employment history, 3 credit history,
-#   4 collateral, 5 not enough cash, 6 information that couldn't be verified, 7 incomplete
-#   application, 8 mortgage insurance denied, 9 other, 10 not applicable.
+# - applicant_credit_score_type and co_applicant_credit_score_type (which credit scoring
+#   model the lender used; the score itself is not public), submission_of_application,
+#   initially_payable_to_institution and denial_reason_1..4: see the *_LABELS dictionaries
+#   at the end of this file.
 # - conforming_loan_limit (letters, stays text): C at or below the size limit for loans
 #   Fannie Mae and Freddie Mac can buy, NC above it, U undetermined.
 # - applicant_age_above_62 and co_applicant_age_above_62 (stay text): Yes or No.
@@ -463,3 +465,81 @@ ZERO_IS_MISSING_COLUMNS = (
 # loan-to-value ratio above 1,000% would mean loans of more than ten times the home's value.
 INCOME_IMPOSSIBLE_AT_OR_BELOW_THOUSANDS = 0
 LOAN_TO_VALUE_IMPOSSIBLE_ABOVE_PERCENT = 1000
+
+# Labels: HMDA codes in words, for tables, charts and the app. The wording is shortened from
+# the HMDA public LAR data field definitions
+# (https://ffiec.cfpb.gov/documentation/publications/loan-level-datasets/lar-data-fields/).
+# loan_type: the loan program. FHA loans are insured by the Federal Housing Administration,
+# VA loans guaranteed by the Department of Veterans Affairs, USDA loans by the Department of
+# Agriculture (its RHS or FSA programs); conventional loans have no government backing.
+LOAN_TYPE_LABELS = {1: "Conventional", 2: "FHA", 3: "VA", 4: "USDA"}
+LOAN_PURPOSE_LABELS = {
+    1: "Home purchase",
+    2: "Home improvement",
+    31: "Refinance",
+    32: "Cash-out refinance",
+    4: "Other purpose",
+    5: "Not applicable",
+}
+OCCUPANCY_TYPE_LABELS = {1: "Main home", 2: "Second home", 3: "Investment property"}
+# submission_of_application: whether the application came straight to the lender
+SUBMISSION_OF_APPLICATION_LABELS = {
+    1: "Straight to the lender",
+    2: "Through another party",
+    3: "Not applicable",
+}
+PREAPPROVAL_LABELS = {1: "Preapproval requested", 2: "Preapproval not requested"}
+# initially_payable_to_institution: who the loan is owed to at closing
+INITIALLY_PAYABLE_TO_INSTITUTION_LABELS = {
+    1: "Payable to this lender",
+    2: "Payable to another party",
+    3: "Not applicable",
+}
+# applicant_credit_score_type and co_applicant_credit_score_type; 10 is used only for the
+# co-applicant
+CREDIT_SCORE_TYPE_LABELS = {
+    1: "Equifax Beacon 5.0",
+    2: "Experian Fair Isaac",
+    3: "FICO Risk Score Classic 04",
+    4: "FICO Risk Score Classic 98",
+    5: "VantageScore 2.0",
+    6: "VantageScore 3.0",
+    7: "More than one model",
+    8: "Other model",
+    9: "Not applicable",
+    10: "No co-applicant",
+    11: "FICO Score 9",
+    12: "FICO Score 8",
+    13: "FICO Score 10",
+    14: "FICO Score 10T",
+    15: "VantageScore 4.0",
+}
+# denial_reason_1..4. "Not enough cash" is for the down payment or closing costs; 10 (not
+# applicable) appears only on approved applications
+DENIAL_REASON_LABELS = {
+    1: "Debt-to-income ratio",
+    2: "Employment history",
+    3: "Credit history",
+    4: "Collateral",
+    5: "Not enough cash",
+    6: "Unverifiable information",
+    7: "Incomplete application",
+    8: "Mortgage insurance denied",
+    9: "Other",
+    10: "Not applicable",
+}
+# Names of the MSA/MD codes in derived_msa_md, from the HMDA platform's list of MSA/MDs,
+# https://ffiec.cfpb.gov/v2/reporting/filers/{year}/{lei}/msaMds, read on 2026-12-14 for
+# 2024 and 2025 (the names are the same in both years). 99999 is HMDA's code for outside
+# any metro area. Covers the MA codes; a new state needs its own codes added.
+MSA_MD_NAMES = {
+    "11200": "Amherst Town-Northampton, MA",
+    "12700": "Barnstable Town, MA",
+    "14454": "Boston, MA",
+    "15764": "Cambridge-Newton-Framingham, MA",
+    "38340": "Pittsfield, MA",
+    "39300": "Providence-Warwick, RI-MA",
+    "44140": "Springfield, MA",
+    "49340": "Worcester, MA",
+    "99999": "Outside any metro area",
+}
