@@ -5,10 +5,12 @@ description = "Mortgage approval odds and approval-gap analysis from public HMDA
 readme = "README.md"
 # Python 3.14: every library the project uses installs and runs on it
 requires-python = ">=3.14,<3.15"
-# httpx downloads from the HMDA API; pandas reads, cleans and saves the tables; pyarrow is
-# the engine pandas uses to read and write Parquet files
+# httpx downloads from the HMDA API; numpy does array math, such as the log-scale bins in the
+# EDA notebook (pandas installs it anyway, this declares it); pandas reads, cleans and saves
+# the tables; pyarrow is the engine pandas uses to read and write Parquet files
 dependencies = [
     "httpx>=0.29.0",
+    "numpy>=2.5.5",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
 ]
