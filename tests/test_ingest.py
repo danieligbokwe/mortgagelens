@@ -3,7 +3,7 @@
 No network. Two kinds of real data are used:
 - the API's aggregation responses for Massachusetts, all 8 action codes, one query for
   2024 and one for 2025, copied verbatim on 2026-12-12;
-- tests/fixtures/sample_lar.csv, 500 real MA 2025 rows built by
+- tests/fixtures/sample_lar.csv, 509 real MA 2025 rows built by
   scripts/make_sample_fixture.py. Expected values for it are computed here with Python's
   csv module, a different method from the pandas code under test.
 """
@@ -185,7 +185,7 @@ def test_fixture_has_every_action_code_and_all_columns():
 
     # The public LAR schema has 99 columns
     assert len(header) == 99
-    assert len(data_rows) == config.FIXTURE_SAMPLE_ROWS
+    assert len(data_rows) == config.FIXTURE_ROWS
     assert {row[code_index] for row in data_rows} == {str(code) for code in config.ACTION_CODES}
 
 

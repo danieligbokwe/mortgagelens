@@ -31,8 +31,12 @@ years from the official HMDA API, then checks each file against the API's own co
 default (Massachusetts, 2024 and 2025) is about 176 MB and took about a minute on the first
 run; later runs skip files that are already there. Downloads go to `data/raw/`. They are then
 saved as Parquet, a compressed table format that loads much faster than CSV, in `data/interim/`,
-and combined into one table with tidy column names in `data/processed/lar.parquet`. None of these
-files are committed.
+and combined into one table with tidy column names, `data/interim/lar_staged.parquet`. A
+cleaning step then keeps the applications a lender decided on for standard home mortgages
+(first mortgages on site-built homes with 1 to 4 units), turns HMDA's placeholder codes, such
+as "NA" (not applicable) and "Exempt" (a small lender was allowed to skip the field), into
+missing values, and adds the lender's name and whether each application was denied. The result
+is `data/processed/lar.parquet`. None of these files are committed.
 
 Other states and years:
 

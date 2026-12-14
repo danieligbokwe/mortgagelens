@@ -1,7 +1,7 @@
 """Tests for mortgagelens.load: CSV and JSON to Parquet, reading them back and the row-count check.
 
 No network. Real data only:
-- tests/fixtures/sample_lar.csv, 500 real MA 2025 rows (scripts/make_sample_fixture.py);
+- tests/fixtures/sample_lar.csv, 509 real MA 2025 rows (scripts/make_sample_fixture.py);
 - two lender records copied verbatim from the API's filers response for 2025
   (data/raw/filers_2025.json, downloaded 2026-12-12).
 """
@@ -63,16 +63,16 @@ def test_lar_parquet_keeps_every_row_and_column_as_text(interim_dir):
 
     # pandas 3 names its text type "str" (pandas 2 showed "object")
     assert set(lar.dtypes.astype(str)) == {"str"}
-    assert len(lar) == config.FIXTURE_SAMPLE_ROWS
+    assert len(lar) == config.FIXTURE_ROWS
 
 
 def test_lar_parquet_keeps_na_as_text_and_blank_cells_as_missing(interim_dir):
     lar = pd.read_parquet(load.lar_parquet_path(interim_dir, "MA", 2025))
 
-    # Counted in the fixture on 2026-12-12: 295 discount_points cells hold the text 'NA'
-    assert (lar["discount_points"] == "NA").sum() == 295
-    # and 109 of its cells are blank in the CSV (a blank cell means missing)
-    assert lar["discount_points"].isna().sum() == 109
+    # Counted in the fixture on 2026-12-14: 298 discount_points cells hold the text 'NA'
+    assert (lar["discount_points"] == "NA").sum() == 298
+    # and 115 of its cells are blank in the CSV (a blank cell means missing)
+    assert lar["discount_points"].isna().sum() == 115
     assert (lar == "").sum().sum() == 0
 
 
@@ -109,18 +109,39 @@ def test_read_interim_lar_stacks_every_file(interim_dir):
 
     lar = load.read_interim_lar(interim_dir)
 
-    assert len(lar) == 2 * config.FIXTURE_SAMPLE_ROWS
+    assert len(lar) == 2 * config.FIXTURE_ROWS
+
+
+def test_read_interim_lar_skips_the_staged_table(interim_dir):
+    # The staged table lives in the same folder; a copy of the fixture stands in for it
+    staged_path = interim_dir / config.LAR_STAGED_PATH.name
+    shutil.copy(load.lar_parquet_path(interim_dir, "MA", 2025), staged_path)
+
+    lar = load.read_interim_lar(interim_dir)
+
+    assert len(lar) == config.FIXTURE_ROWS
+
+
+def test_read_interim_filers_stacks_every_year(interim_dir):
+    # A second year's file: the 2025 excerpt copied under another name, only to check stacking
+    shutil.copy(load.filers_parquet_path(interim_dir, 2025), interim_dir / "filers_2024.parquet")
+
+    filers = load.read_interim_filers(interim_dir)
+
+    # The excerpt's 2 lenders, once per file
+    assert len(filers) == 4
+    assert filers.columns.tolist() == ["lei", "activity_year", "institution_name", "lar_count"]
 
 
 def test_check_row_counts_passes_on_the_validated_total(interim_dir):
     lar = load.read_interim_lar(interim_dir)
 
-    load.check_row_counts(lar, "interim LAR", {("MA", 2025): config.FIXTURE_SAMPLE_ROWS})
+    load.check_row_counts(lar, "interim LAR", {("MA", 2025): config.FIXTURE_ROWS})
 
 
 def test_check_row_counts_flags_a_missing_row(interim_dir):
     lar = load.read_interim_lar(interim_dir)
 
-    # The fixture's 500 rows, checked against a claimed total one row higher (501)
-    with pytest.raises(load.RowCountError, match="interim LAR has 500 rows"):
-        load.check_row_counts(lar, "interim LAR", {("MA", 2025): config.FIXTURE_SAMPLE_ROWS + 1})
+    # The fixture's 509 rows, checked against a claimed total one row higher (510)
+    with pytest.raises(load.RowCountError, match="interim LAR has 509 rows"):
+        load.check_row_counts(lar, "interim LAR", {("MA", 2025): config.FIXTURE_ROWS + 1})

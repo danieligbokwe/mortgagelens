@@ -2,20 +2,26 @@
 
 Commands:
     data  Download HMDA rows and lender names per state and year, check the downloads
-          against the API's own counts, convert them to Parquet and stage them as
-          data/processed/lar.parquet: the raw rows with snake_case names, and numbers
-          for columns holding no placeholder codes (NA, Exempt, 1111, 8888, 9999) in
-          the MA 2024-2025 data.
+          against the API's own counts and convert them to Parquet. Then stage them as
+          data/interim/lar_staged.parquet (every raw row, with snake_case names and
+          numbers for columns holding no placeholder codes) and clean them into
+          data/processed/lar.parquet (decided first-lien home loans, placeholder codes
+          as missing values, the denied outcome and lender names), logging the row count
+          after each cleaning step.
 
 Reads:  command-line arguments; defaults from mortgagelens.config.
 Writes: for `data`: data/raw/lar_{state}_{year}.csv, data/raw/filers_{year}.json,
         data/raw/agg_{state}_{year}.json (see mortgagelens.ingest);
-        data/interim/*.parquet (see mortgagelens.load);
-        data/processed/lar.parquet (see mortgagelens.clean).
+        data/interim/lar_{state}_{year}.parquet, data/interim/filers_{year}.parquet
+        (see mortgagelens.load);
+        data/interim/lar_staged.parquet and data/processed/lar.parquet
+        (see mortgagelens.clean).
 """
 
 import argparse
 import logging
+
+import pandas as pd
 
 from mortgagelens import clean, config, ingest, load
 
@@ -62,32 +68,51 @@ def download_and_convert(states: list[str], years: list[int]) -> dict[tuple[str,
     return validated_rows
 
 
-def build_staged_table(validated_rows: dict[tuple[str, int], int]) -> None:
-    """Stage the interim LAR files and save them as data/processed/lar.parquet.
+def build_staged_table(validated_rows: dict[tuple[str, int], int]) -> pd.DataFrame:
+    """Stage the interim LAR files and save them as data/interim/lar_staged.parquet.
 
     Args:
         validated_rows: Row counts per (state, year) from download_and_convert.
+
+    Returns:
+        The staged table, for cleaning.
 
     Raises:
         load.RowCountError: If the interim or staged table does not hold the validated rows.
     """
     lar_raw = load.read_interim_lar(config.INTERIM_DIR)
     load.check_row_counts(lar_raw, "interim LAR", validated_rows)
-    lar = clean.build_staging(lar_raw)
+    lar_staged = clean.build_staging(lar_raw)
     # Staging only renames and types columns, so it must keep every row
-    load.check_row_counts(lar, "staged LAR", validated_rows)
-    clean.write_staged_lar(lar, config.LAR_PROCESSED_PATH)
+    load.check_row_counts(lar_staged, "staged LAR", validated_rows)
+    clean.write_lar(lar_staged, config.LAR_STAGED_PATH)
+    return lar_staged
+
+
+def build_clean_table(lar_staged: pd.DataFrame) -> None:
+    """Clean the staged table and save it as data/processed/lar.parquet.
+
+    Args:
+        lar_staged: The staged table from build_staged_table.
+
+    Raises:
+        ValueError: If a cleaning step finds a value or column it does not expect.
+    """
+    filers = load.read_interim_filers(config.INTERIM_DIR)
+    lar = clean.build_clean_lar(lar_staged, filers)
+    clean.write_lar(lar, config.LAR_PROCESSED_PATH)
 
 
 def run_data(states: list[str], years: list[int]) -> None:
-    """Run the whole data step: download, validate, convert to Parquet and stage.
+    """Run the whole data step: download, validate, convert to Parquet, stage and clean.
 
     Args:
         states: Two-letter state codes, e.g. ["MA"].
         years: HMDA activity years, e.g. [2024, 2025].
     """
     validated_rows = download_and_convert(states, years)
-    build_staged_table(validated_rows)
+    lar_staged = build_staged_table(validated_rows)
+    build_clean_table(lar_staged)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -103,7 +128,8 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     data_parser = subparsers.add_parser(
-        "data", help="Download and validate HMDA rows, then convert and stage them as Parquet."
+        "data",
+        help="Download and validate HMDA rows, convert them to Parquet, then stage and clean them.",
     )
     # Defaults are written as text ("MA", "2024,2025") so --help shows them the way a user
     # types them; argparse runs string defaults through `type`, so they still become lists
