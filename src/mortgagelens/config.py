@@ -13,10 +13,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = REPO_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
-# Interim: the raw files converted to Parquet, still all text (columns become numbers in
-# staging, mortgagelens.clean)
+# Interim: the raw files converted to Parquet (still all text), and the staged table that
+# mortgagelens.clean builds from them: every raw row, with tidy column names and numbers
+# stored as numbers
 INTERIM_DIR = DATA_DIR / "interim"
-# Processed: the staged table, with tidy column names and numbers stored as numbers
+# The staged table's name has one underscore, not two, so load.read_interim_lar, which
+# stacks the per-state files lar_*_*.parquet, never picks it up
+LAR_STAGED_PATH = INTERIM_DIR / "lar_staged.parquet"
+# Processed: the cleaned table used for analysis and modeling (mortgagelens.clean)
 PROCESSED_DIR = DATA_DIR / "processed"
 LAR_PROCESSED_PATH = PROCESSED_DIR / "lar.parquet"
 # Parquet compression. The default, snappy, is built for speed and shrinks files only
@@ -38,7 +42,7 @@ YEARS = (2024, 2025)
 #   3 application denied               7 preapproval request denied
 #   4 application withdrawn            8 preapproval request approved but not accepted
 # Download every code so the raw copy stays complete. Codes 4-8 stay in the staged table too;
-# they are removed later, during exploratory analysis, once the row counts are in view
+# cleaning keeps only codes 1-3 (DECIDED_ACTION_CODES below)
 ACTION_CODES = (1, 2, 3, 4, 5, 6, 7, 8)
 
 # Network: a state-year CSV streams for minutes, so only the connect step gets a short timeout
@@ -68,6 +72,10 @@ FIXTURE_SOURCE_CSV = RAW_DIR / "lar_MA_2025.csv"
 FIXTURE_PATH = REPO_ROOT / "tests" / "fixtures" / "sample_lar.csv"
 FIXTURE_SAMPLE_ROWS = 500
 FIXTURE_MIN_ROWS_PER_CODE = 10
+# After the sample, one real row per rare case the cleaning tests need (a missing census
+# tract, a negative income, ...), which a 500-row sample rarely holds
+FIXTURE_EDGE_CASE_ROWS = 9
+FIXTURE_ROWS = FIXTURE_SAMPLE_ROWS + FIXTURE_EDGE_CASE_ROWS
 
 # Staging: which columns are stored as numbers. Names are the snake_case staging names.
 # Every column in neither list stays text, exactly as reported.
@@ -85,13 +93,14 @@ FIXTURE_MIN_ROWS_PER_CODE = 10
 # in 20,961 rows of MA 2024-2025 (counted 2026-12-12), while 2..4 hold only real codes or
 # blanks.
 # tract_owner_occupied_units stays text while the other tract counts are numbers: it holds
-# 1111 in 684 rows of MA 2024-2025 (counted 2026-12-12). There 1111 is probably a real count
-# of homes, but any column holding 1111 stays text.
+# 1111 in 684 rows of MA 2024-2025 (counted 2026-12-12). There 1111 is a real count of homes,
+# which cleaning keeps (see PLACEHOLDER_COLUMNS), but staging keeps any column holding 1111
+# as text.
 # Identifiers (lei, derived_msa_md, county_code, census_tract) stay text too: they are labels,
 # not quantities, and county and tract codes must keep any leading zeros (e.g. 01001).
 # derived_msa_md is the MSA/MD (Metropolitan Statistical Area / Division), the metro area;
 # a census tract is a Census neighborhood of about 4,000 people.
-INTEGER_COLUMNS = (
+STAGED_INTEGER_COLUMNS = (
     "activity_year",
     "action_taken",
     "purchaser_type",
@@ -146,8 +155,311 @@ INTEGER_COLUMNS = (
 # Decimal columns. loan_amount is stored as a decimal because the file writes amounts as
 # decimals ("675000.0", and in 330 rows of MA 2024-2025, counted 2026-12-12, in scientific
 # notation like "1.0005E7"), so a decimal keeps every value as written.
-DECIMAL_COLUMNS = (
+STAGED_DECIMAL_COLUMNS = (
     "loan_amount",
     "tract_minority_population_percent",
     "tract_to_msa_income_percentage",
 )
+
+# Cleaning: the settings mortgagelens.clean uses to turn the staged table into the cleaned one.
+#
+# Rows kept: applications with a lender decision, action_taken 1 (originated), 2 (approved
+# but not accepted) and 3 (denied). Codes 4-8 carry no decision on a complete application.
+DECIDED_ACTION_CODES = (1, 2, 3)
+# The outcome to model: denied is 1 for code 3 and 0 for codes 1 and 2
+DENIED_ACTION_CODE = 3
+
+# Population filters narrow the data to standard home mortgages, because lenders judge other
+# products by different rules. They keep closed-end loans (paid out once, not a credit line),
+# first liens (the main mortgage on the home, not a second loan behind it) and consumer loans
+# (not for a business), on site-built homes with 1 to 4 units. Each tuple lists the values its
+# filter keeps; every other value is dropped. In HMDA's yes/no flags 1 is yes, 2 is no and
+# 1111 is Exempt (a small lender legally skipped the field); Exempt rows are dropped because
+# the kind of loan can't be confirmed. These three flags are still text after staging,
+# because they hold 1111.
+REVERSE_MORTGAGE_KEPT = ("2",)
+BUSINESS_OR_COMMERCIAL_PURPOSE_KEPT = ("2",)
+OPEN_END_LINE_OF_CREDIT_KEPT = ("2",)
+# lien_status: 1 first lien, 2 subordinate lien (a second loan behind an existing mortgage)
+LIEN_STATUS_KEPT = (1,)
+# total_units: homes in the building, as text ("1" to "4", then bands such as "5-24")
+TOTAL_UNITS_KEPT = ("1", "2", "3", "4")
+# construction_method: 1 site-built, 2 manufactured home
+CONSTRUCTION_METHOD_KEPT = (1,)
+
+# Columns dropped from the cleaned table. The staged table keeps all 99, so any of them can
+# come back later. Three groups:
+# 1. Constant or repeated once the population filters have run, so they add no information:
+#    the filter flags themselves, the manufactured-home fields, multifamily_affordable_units
+#    (only for buildings of 5+ units) and two derived labels: the dwelling type, which is
+#    constant, and the loan product type, which only repeats loan_type once every row is a
+#    first lien.
+# 2. Set during the lender's review or after its decision, so they aren't known when
+#    someone applies: the loan's price (interest rate, rate spread, costs, points, credits,
+#    prepayment penalty, introductory rate period), hoepa_status (a high-cost-loan flag set
+#    from the price), purchaser_type (who bought the loan after it closed) and aus_1..aus_5
+#    (the automated underwriting software the lender ran during its review, part of the
+#    decision process, not something the applicant brings).
+# 3. The applicant and co-applicant race, ethnicity and sex detail fields, and the _observed
+#    flags (whether the lender recorded them from sight or surname). The fairness analysis
+#    uses the derived_race, derived_ethnicity and derived_sex summaries, and the age columns.
+# denial_reason_1..4 stay for exploring why applications were denied; like action_taken,
+# they are outcomes and are never model features.
+CLEANED_DROPPED_COLUMNS = (
+    "reverse_mortgage",
+    "business_or_commercial_purpose",
+    "open_end_line_of_credit",
+    "lien_status",
+    "construction_method",
+    "manufactured_home_secured_property_type",
+    "manufactured_home_land_property_interest",
+    "multifamily_affordable_units",
+    "derived_dwelling_category",
+    "derived_loan_product_type",
+    "purchaser_type",
+    "interest_rate",
+    "rate_spread",
+    "hoepa_status",
+    "total_loan_costs",
+    "total_points_and_fees",
+    "origination_charges",
+    "discount_points",
+    "lender_credits",
+    "prepayment_penalty_term",
+    "intro_rate_period",
+    "aus_1",
+    "aus_2",
+    "aus_3",
+    "aus_4",
+    "aus_5",
+    "applicant_ethnicity_1",
+    "applicant_ethnicity_2",
+    "applicant_ethnicity_3",
+    "applicant_ethnicity_4",
+    "applicant_ethnicity_5",
+    "co_applicant_ethnicity_1",
+    "co_applicant_ethnicity_2",
+    "co_applicant_ethnicity_3",
+    "co_applicant_ethnicity_4",
+    "co_applicant_ethnicity_5",
+    "applicant_ethnicity_observed",
+    "co_applicant_ethnicity_observed",
+    "applicant_race_1",
+    "applicant_race_2",
+    "applicant_race_3",
+    "applicant_race_4",
+    "applicant_race_5",
+    "co_applicant_race_1",
+    "co_applicant_race_2",
+    "co_applicant_race_3",
+    "co_applicant_race_4",
+    "co_applicant_race_5",
+    "applicant_race_observed",
+    "co_applicant_race_observed",
+    "applicant_sex",
+    "co_applicant_sex",
+    "applicant_sex_observed",
+    "co_applicant_sex_observed",
+)
+
+# The 45 staged columns the cleaned table keeps, in staged order. Cleaning checks that the
+# columns left after the drop are exactly these, so a new column in a future year fails
+# loudly instead of slipping through.
+CLEANED_KEPT_COLUMNS = (
+    "activity_year",
+    "lei",
+    "derived_msa_md",
+    "state_code",
+    "county_code",
+    "census_tract",
+    "conforming_loan_limit",
+    "derived_ethnicity",
+    "derived_race",
+    "derived_sex",
+    "action_taken",
+    "preapproval",
+    "loan_type",
+    "loan_purpose",
+    "loan_amount",
+    "loan_to_value_ratio",
+    "loan_term",
+    "negative_amortization",
+    "interest_only_payment",
+    "balloon_payment",
+    "other_nonamortizing_features",
+    "property_value",
+    "occupancy_type",
+    "total_units",
+    "income",
+    "debt_to_income_ratio",
+    "applicant_credit_score_type",
+    "co_applicant_credit_score_type",
+    "applicant_age",
+    "co_applicant_age",
+    "applicant_age_above_62",
+    "co_applicant_age_above_62",
+    "submission_of_application",
+    "initially_payable_to_institution",
+    "denial_reason_1",
+    "denial_reason_2",
+    "denial_reason_3",
+    "denial_reason_4",
+    "tract_population",
+    "tract_minority_population_percent",
+    "ffiec_msa_md_median_family_income",
+    "tract_to_msa_income_percentage",
+    "tract_owner_occupied_units",
+    "tract_one_to_four_family_homes",
+    "tract_median_age_of_housing_units",
+)
+
+# Placeholder codes that stand in for a missing value: 'NA' (not applicable) and 'Exempt' (a
+# small lender legally skipped the field)
+NOT_APPLICABLE_CODE = "NA"
+EXEMPT_TEXT = "Exempt"
+PLACEHOLDER_CODES = (NOT_APPLICABLE_CODE, EXEMPT_TEXT)
+# Code columns, where a number stands for an answer (1 yes, 2 no, ...), write Exempt as 1111.
+# In amount and count columns 1111 is a real value: an income of 1111 is $1,111,000 (12 rows
+# of MA 2024-2025, counted 2026-12-14), so 1111 is a placeholder only in code columns.
+EXEMPT_CODE = "1111"
+# The age columns use their own codes: 8888 not applicable, 9999 no co-applicant
+AGE_NOT_APPLICABLE_CODE = "8888"
+NO_CO_APPLICANT_AGE_CODE = "9999"
+AGE_PLACEHOLDER_CODES = (AGE_NOT_APPLICABLE_CODE, NO_CO_APPLICANT_AGE_CODE)
+AGE_COLUMNS = ("applicant_age", "co_applicant_age")
+
+# The kept columns that are still text after staging and can hold 'NA' or 'Exempt'.
+# The census tract and county codes are left out: blank_census_gaps handles their 'NA'
+# together with the tract fields. tract_owner_occupied_units is left out too: it is a Census count,
+# not something a lender reports, so it is never Exempt, and its 1111 is a real count (the
+# same two MA tracts report 1,111 owner-occupied homes in both 2024 and 2025).
+PLACEHOLDER_COLUMNS = (
+    "conforming_loan_limit",
+    "loan_to_value_ratio",
+    "loan_term",
+    "negative_amortization",
+    "interest_only_payment",
+    "balloon_payment",
+    "other_nonamortizing_features",
+    "property_value",
+    "total_units",
+    "income",
+    "debt_to_income_ratio",
+    "applicant_credit_score_type",
+    "co_applicant_credit_score_type",
+    "applicant_age_above_62",
+    "co_applicant_age_above_62",
+    "submission_of_application",
+    "initially_payable_to_institution",
+    "denial_reason_1",
+)
+# What the kept HMDA code and flag columns mean (1111 is Exempt in each code column):
+# - negative_amortization, interest_only_payment, balloon_payment and
+#   other_nonamortizing_features: 1 yes, 2 no. Each marks a loan that is not paid down on a
+#   normal schedule: the balance can grow, the first payments cover only interest, or a lump
+#   sum is due at the end.
+# - applicant_credit_score_type and co_applicant_credit_score_type: which credit scoring
+#   model the lender used, e.g. 1 Equifax Beacon 5.0, 2 Experian Fair Isaac, 3 FICO Risk
+#   Score Classic 04, 6 VantageScore 3.0; 9 not applicable, 10 no co-applicant. The score
+#   itself is not public.
+# - submission_of_application: 1 the applicant applied straight to this lender, 2 not (for
+#   example through a broker), 3 not applicable.
+# - initially_payable_to_institution: 1 the loan is payable to this lender at closing, 2 to
+#   another party such as a broker or another lender, 3 not applicable.
+# - denial_reason_1..4: 1 debt-to-income ratio, 2 employment history, 3 credit history,
+#   4 collateral, 5 not enough cash, 6 information that couldn't be verified, 7 incomplete
+#   application, 8 mortgage insurance denied, 9 other, 10 not applicable.
+# - conforming_loan_limit (letters, stays text): C at or below the size limit for loans
+#   Fannie Mae and Freddie Mac can buy, NC above it, U undetermined.
+# - applicant_age_above_62 and co_applicant_age_above_62 (stay text): Yes or No.
+# The code columns where 1111 means Exempt
+EXEMPT_CODE_COLUMNS = (
+    "negative_amortization",
+    "interest_only_payment",
+    "balloon_payment",
+    "other_nonamortizing_features",
+    "applicant_credit_score_type",
+    "co_applicant_credit_score_type",
+    "submission_of_application",
+    "initially_payable_to_institution",
+    "denial_reason_1",
+)
+
+# Types for the cleaned table, once placeholder codes are missing values. Amounts and ratios
+# become decimals, like loan_amount: property_value is in dollars, income in thousands of
+# dollars, and loan_to_value_ratio is the combined loan-to-value ratio (CLTV): all loans on
+# the home together, as a percent of its value.
+CLEANED_DECIMAL_COLUMNS = ("loan_to_value_ratio", "property_value", "income")
+# Months (loan_term), counts (total_units, which holds only 1 to 4 after the filters, and
+# tract_owner_occupied_units) and code columns become whole numbers
+CLEANED_INTEGER_COLUMNS = (
+    "loan_term",
+    "negative_amortization",
+    "interest_only_payment",
+    "balloon_payment",
+    "other_nonamortizing_features",
+    "total_units",
+    "applicant_credit_score_type",
+    "co_applicant_credit_score_type",
+    "submission_of_application",
+    "initially_payable_to_institution",
+    "denial_reason_1",
+    "tract_owner_occupied_units",
+)
+# debt_to_income_ratio (DTI) is monthly debt payments as a percent of monthly income. HMDA
+# reports it in bands below 36% and above 49%, and as single percentages from 36 to 49. The
+# categories are ordered from lowest to highest so sorting and charts follow the ratio.
+DEBT_TO_INCOME_CATEGORIES = (
+    "<20%",
+    "20%-<30%",
+    "30%-<36%",
+    "36",
+    "37",
+    "38",
+    "39",
+    "40",
+    "41",
+    "42",
+    "43",
+    "44",
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50%-60%",
+    ">60%",
+)
+# Age bands, youngest first
+AGE_CATEGORIES = ("<25", "25-34", "35-44", "45-54", "55-64", "65-74", ">74")
+
+# Census tract fields: facts about the applicant's neighborhood from the Census, added to
+# each row by the FFIEC. A row with no tract ('NA') reads 0 in all of them.
+TRACT_COLUMNS = (
+    "tract_population",
+    "tract_minority_population_percent",
+    "tract_to_msa_income_percentage",
+    "tract_owner_occupied_units",
+    "tract_one_to_four_family_homes",
+    "tract_median_age_of_housing_units",
+)
+# Columns where 0 can't be a real value, so 0 marks a gap in the Census data:
+# - tract_median_age_of_housing_units: a median home age of 0 would mean half the tract's
+#   homes were built that year. The 0s cover whole tracts instead: 441 of the 1,585 tracts
+#   with a decided application in MA 2024-2025 read 0 on every row (counted 2026-12-14), and
+#   every one of them seen in both years reads 0 in both, so the value is missing.
+# - tract_to_msa_income_percentage: a tract's median income can't be 0% of its metro's.
+# - ffiec_msa_md_median_family_income: a metro's median family income can't be $0; the 0s
+#   appear only in rows outside any metro area (derived_msa_md 99999).
+ZERO_IS_MISSING_COLUMNS = (
+    "tract_median_age_of_housing_units",
+    "tract_to_msa_income_percentage",
+    "ffiec_msa_md_median_family_income",
+)
+
+# Values that can't be true become missing; nothing is clipped, so values that are extreme
+# but possible stay as reported. income is the yearly income the lender relied on, in
+# thousands of dollars: $0 or less can't be the income behind a mortgage application. A
+# loan-to-value ratio above 1,000% would mean loans of more than ten times the home's value.
+INCOME_IMPOSSIBLE_AT_OR_BELOW_THOUSANDS = 0
+LOAN_TO_VALUE_IMPOSSIBLE_ABOVE_PERCENT = 1000

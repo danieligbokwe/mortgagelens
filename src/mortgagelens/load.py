@@ -1,4 +1,5 @@
-"""Convert the validated raw downloads to Parquet files and read them back as one table.
+"""Convert the validated raw downloads to Parquet files and read them back: the LAR as one
+table, the lender lists as another.
 
 The LAR (Loan/Application Register) is HMDA's file with one row per mortgage application;
 the filers list maps each lender's LEI (Legal Entity Identifier, its 20-character ID) to
@@ -13,10 +14,9 @@ as a missing value (null); the text 'NA' is something the lender reported, so it
 This module follows the official pandas docs (read_csv, to_parquet, read_parquet), using
 their simplest standard calls.
 
-filers_{year}.parquet is not read yet; it will be used later to look up lender names.
-
 Reads:  data/raw/lar_{state}_{year}.csv, data/raw/filers_{year}.json,
-        data/interim/lar_*.parquet (when reading the interim table back)
+        data/interim/lar_*_*.parquet and data/interim/filers_*.parquet (when reading the
+        interim tables back)
 Writes: data/interim/lar_{state}_{year}.parquet, data/interim/filers_{year}.parquet
 """
 
@@ -180,6 +180,21 @@ def read_interim_lar(interim_dir: Path) -> pd.DataFrame:
     parquet_paths = sorted(interim_dir.glob(lar_parquet_path(interim_dir, "*", "*").name))
     # concat matches columns across files by name; a year that adds or reorders a column
     # still puts every value under the right name
+    return pd.concat([pd.read_parquet(path) for path in parquet_paths], ignore_index=True)
+
+
+def read_interim_filers(interim_dir: Path) -> pd.DataFrame:
+    """Read every interim lender list and stack them into one table.
+
+    Args:
+        interim_dir: Folder holding filers_*.parquet, normally config.INTERIM_DIR.
+
+    Returns:
+        One table with lei, activity_year, institution_name and lar_count, all text; one row
+        per lender per year.
+    """
+    # filers_*.parquet matches filers_2024.parquet, filers_2025.parquet and so on
+    parquet_paths = sorted(interim_dir.glob(filers_parquet_path(interim_dir, "*").name))
     return pd.concat([pd.read_parquet(path) for path in parquet_paths], ignore_index=True)
 
 
