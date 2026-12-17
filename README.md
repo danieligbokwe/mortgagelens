@@ -44,9 +44,17 @@ Other states and years:
 uv run mortgagelens data --states MA,NY --years 2023,2024,2025
 ```
 
-To re-run the EDA notebook and save its outputs (`PYTHONUTF8=1` is for Windows, so the notebook's
-text is read and written as UTF-8):
+## Notebooks
+
+- `notebooks/01_data_quality.ipynb` checks whether the data is clean enough to model and shows
+  what cleaning removed.
+- `notebooks/02_eda_denial_rates.ipynb` looks at which application details go with a denial.
+
+`docs/data_dictionary.md` describes every column and code. To re-run a notebook and save its
+outputs, run the commands below. On Windows, `PYTHONUTF8=1` makes Python read and write the
+notebooks as UTF-8.
 
 ```bash
-PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
+PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_data_quality.ipynb
+PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/02_eda_denial_rates.ipynb
 ```
