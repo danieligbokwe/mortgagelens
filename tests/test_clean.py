@@ -27,7 +27,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from mortgagelens import clean, config
+from mortgagelens import clean, config, load
 
 
 @pytest.fixture(scope="module")
@@ -668,3 +668,44 @@ def test_values_made_missing_counts_each_step_separately(lar_staged, population_
     assert table.loc["census_tract", "census_gaps"] == no_tract
     assert table.loc["census_tract", "placeholder_codes"] == 0
     assert table.loc["loan_to_value_ratio", "census_gaps"] == 0
+
+
+# Step by step against build_clean_lar and the saved table
+
+
+def test_steps_one_by_one_equal_build_clean_lar(lar_staged, filers_2025_excerpt, lar_clean):
+    one_table_steps = [
+        *row_filters(),
+        clean.drop_unused_columns,
+        clean.replace_placeholder_codes,
+        clean.set_column_types,
+        clean.blank_census_gaps,
+        clean.blank_impossible_values,
+        clean.add_denied_target,
+    ]
+
+    step_by_step = run_steps(lar_staged, one_table_steps)
+    step_by_step = clean.add_lender_names(step_by_step, filers_2025_excerpt)
+
+    pd.testing.assert_frame_equal(step_by_step.reset_index(drop=True), lar_clean)
+
+
+def local_tables_exist() -> bool:
+    """True if the staged table, the saved cleaned table and a lender list are on this machine."""
+    filers_pattern = load.filers_parquet_path(config.INTERIM_DIR, "*").name
+    return (
+        config.LAR_STAGED_PATH.exists()
+        and config.LAR_PROCESSED_PATH.exists()
+        and any(config.INTERIM_DIR.glob(filers_pattern))
+    )
+
+
+# The data files are not in git, so this check runs only where `mortgagelens data` has run
+@pytest.mark.skipif(not local_tables_exist(), reason="the local data tables are not built")
+def test_build_clean_lar_matches_the_saved_table():
+    lar_staged = pd.read_parquet(config.LAR_STAGED_PATH)
+    filers = load.read_interim_filers(config.INTERIM_DIR)
+
+    lar = clean.build_clean_lar(lar_staged, filers)
+
+    pd.testing.assert_frame_equal(lar, pd.read_parquet(config.LAR_PROCESSED_PATH))
