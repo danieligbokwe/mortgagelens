@@ -432,6 +432,15 @@ DEBT_TO_INCOME_CATEGORIES = (
     "50%-60%",
     ">60%",
 )
+# The DTI bands in words, for chart axes only; the data keeps HMDA's own band names
+DEBT_TO_INCOME_DISPLAY_LABELS = {
+    "<20%": "Under 20%",
+    "20%-<30%": "20% to 29%",
+    "30%-<36%": "30% to 35%",
+    **{str(percent): f"{percent}%" for percent in range(36, 50)},
+    "50%-60%": "50% to 60%",
+    ">60%": "Over 60%",
+}
 # Age bands, youngest first
 AGE_CATEGORIES = ("<25", "25-34", "35-44", "45-54", "55-64", "65-74", ">74")
 
@@ -481,7 +490,15 @@ LOAN_PURPOSE_LABELS = {
     4: "Other purpose",
     5: "Not applicable",
 }
+HOME_PURCHASE_CODE = 1
+CASH_OUT_REFINANCE_CODE = 32
 OCCUPANCY_TYPE_LABELS = {1: "Main home", 2: "Second home", 3: "Investment property"}
+# reverse_mortgage is still text after staging, because it holds the Exempt code 1111
+REVERSE_MORTGAGE_LABELS = {
+    "1": "Reverse mortgage",
+    "2": "Not a reverse mortgage",
+    EXEMPT_CODE: "Exempt",
+}
 # submission_of_application: whether the application came straight to the lender
 SUBMISSION_OF_APPLICATION_LABELS = {
     1: "Straight to the lender",
@@ -489,12 +506,14 @@ SUBMISSION_OF_APPLICATION_LABELS = {
     3: "Not applicable",
 }
 PREAPPROVAL_LABELS = {1: "Preapproval requested", 2: "Preapproval not requested"}
+PREAPPROVAL_REQUESTED_CODE = 1
 # initially_payable_to_institution: who the loan is owed to at closing
 INITIALLY_PAYABLE_TO_INSTITUTION_LABELS = {
     1: "Payable to this lender",
     2: "Payable to another party",
     3: "Not applicable",
 }
+PAYABLE_NOT_APPLICABLE_CODE = 3
 # applicant_credit_score_type and co_applicant_credit_score_type; 10 is used only for the
 # co-applicant
 CREDIT_SCORE_TYPE_LABELS = {
@@ -514,6 +533,8 @@ CREDIT_SCORE_TYPE_LABELS = {
     14: "FICO Score 10T",
     15: "VantageScore 4.0",
 }
+CREDIT_SCORE_OTHER_MODEL_CODE = 8
+CREDIT_SCORE_NOT_APPLICABLE_CODE = 9
 # denial_reason_1..4. "Not enough cash" is for the down payment or closing costs; 10 (not
 # applicable) appears only on approved applications
 DENIAL_REASON_LABELS = {
@@ -528,6 +549,15 @@ DENIAL_REASON_LABELS = {
     9: "Other",
     10: "Not applicable",
 }
+DENIAL_REASON_COLUMNS = ("denial_reason_1", "denial_reason_2", "denial_reason_3", "denial_reason_4")
+
+# Census tract income levels under the Community Reinvestment Act (12 CFR 228.12): a tract's
+# median family income as a percent of its metro area's is low below 50, moderate from 50 to
+# below 80, middle from 80 to below 120 and upper from 120
+CRA_MODERATE_INCOME_FROM_PERCENT = 50
+CRA_MIDDLE_INCOME_FROM_PERCENT = 80
+CRA_UPPER_INCOME_FROM_PERCENT = 120
+
 # Names of the MSA/MD codes in derived_msa_md, from the HMDA platform's list of MSA/MDs,
 # https://ffiec.cfpb.gov/v2/reporting/filers/{year}/{lei}/msaMds, read on 2026-12-14 for
 # 2024 and 2025 (the names are the same in both years). 99999 is HMDA's code for outside

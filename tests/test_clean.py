@@ -51,18 +51,6 @@ def raw_name_of(raw_header: list[str]) -> dict[str, str]:
 
 
 @pytest.fixture(scope="module")
-def lar_raw() -> pd.DataFrame:
-    """The fixture as the raw table: every column text, blank cells missing."""
-    return pd.read_csv(config.FIXTURE_PATH, dtype=str, keep_default_na=False, na_values=[""])
-
-
-@pytest.fixture(scope="module")
-def lar_staged(lar_raw: pd.DataFrame) -> pd.DataFrame:
-    """The staged fixture table."""
-    return clean.build_staging(lar_raw)
-
-
-@pytest.fixture(scope="module")
 def population_rows(raw_rows: list[dict[str, str]]) -> list[dict[str, str]]:
     """The fixture rows every row filter keeps, picked with plain Python from the text."""
     return [row for row in raw_rows if passes_row_filters(row)]
@@ -84,30 +72,6 @@ def lar_replaced(lar_population: pd.DataFrame) -> pd.DataFrame:
 def lar_typed(lar_replaced: pd.DataFrame) -> pd.DataFrame:
     """The population with the cleaned column types set."""
     return clean.set_column_types(lar_replaced)
-
-
-@pytest.fixture(scope="module")
-def filers_2025_excerpt() -> pd.DataFrame:
-    """Two real lenders from the API's 2025 filers list, as load.read_interim_filers returns them.
-
-    Copied from data/raw/filers_2025.json (downloaded 2026-12-12); lar_count is each lender's
-    nationwide number of 2025 LAR rows. Every field is text, as in the interim files.
-    """
-    return pd.DataFrame(
-        {
-            "lei": ["549300FGXN1K3HLB1R50", "549300HW662MN1WU8550"],
-            "activity_year": ["2025", "2025"],
-            "institution_name": ["Rocket Mortgage, LLC", "United Wholesale Mortgage"],
-            "lar_count": ["663472", "578838"],
-        },
-        dtype=str,
-    )
-
-
-@pytest.fixture(scope="module")
-def lar_clean(lar_staged: pd.DataFrame, filers_2025_excerpt: pd.DataFrame) -> pd.DataFrame:
-    """The whole cleaning run on the staged fixture."""
-    return clean.build_clean_lar(lar_staged, filers_2025_excerpt)
 
 
 def staged_values(lar: pd.DataFrame, column: str) -> list:
@@ -640,3 +604,67 @@ def test_cleaned_parquet_keeps_the_column_types(lar_clean, tmp_path: Path):
     assert reread.dtypes.astype(str).tolist() == lar_clean.dtypes.astype(str).tolist()
     assert reread["debt_to_income_ratio"].cat.ordered
     assert len(reread) == len(lar_clean)
+
+
+# Reporting what cleaning changes
+
+
+def test_row_filter_steps_run_in_the_build_order():
+    assert [row_filter for _, row_filter in clean.ROW_FILTER_STEPS] == row_filters()
+
+
+def test_cleaning_funnel_counts_the_rows_each_filter_drops(lar_staged, raw_rows):
+    funnel = clean.cleaning_funnel(lar_staged)
+    decided_rows = [row for row in raw_rows if row["action_taken"] in {"1", "2", "3"}]
+
+    assert funnel.index.tolist() == [
+        "Staged table",
+        *[label for label, _ in clean.ROW_FILTER_STEPS],
+    ]
+    assert funnel.loc["Staged table", "rows_left"] == len(raw_rows)
+    assert funnel.loc["Staged table", "rows_dropped"] == 0
+    assert funnel.loc["Keep decided applications", "rows_left"] == len(decided_rows)
+    rows_lost = -funnel["rows_left"].diff().iloc[1:]
+    assert funnel["rows_dropped"].iloc[1:].tolist() == rows_lost.astype(int).tolist()
+
+
+def test_cleaning_funnel_ends_at_the_cleaned_table(lar_staged, lar_clean, population_rows):
+    funnel = clean.cleaning_funnel(lar_staged)
+    last_step = funnel.iloc[-1]
+
+    # The column steps keep every row, so the last filter leaves the cleaned row count
+    assert last_step["rows_left"] == len(lar_clean) == len(population_rows)
+    assert last_step["lenders_left"] == lar_clean["lei"].nunique()
+    assert last_step["denial_rate"] == pytest.approx(lar_clean["denied"].mean())
+
+
+def test_cleaning_funnel_rate_counts_only_decided_applications(lar_staged, raw_rows):
+    funnel = clean.cleaning_funnel(lar_staged)
+    actions = Counter(row["action_taken"] for row in raw_rows)
+    expected_rate = actions["3"] / (actions["1"] + actions["2"] + actions["3"])
+
+    # The staged table still holds codes 4 to 8, which must not count as approvals
+    assert funnel.loc["Staged table", "denial_rate"] == pytest.approx(expected_rate)
+
+
+def test_values_made_missing_adds_up_to_the_cleaned_table(lar_staged, lar_population, lar_clean):
+    columns_before = clean.drop_unused_columns(lar_population)
+    kept_columns = list(config.CLEANED_KEPT_COLUMNS)
+    gained = lar_clean[kept_columns].isna().sum() - columns_before.isna().sum()
+
+    table = clean.values_made_missing(lar_staged)
+
+    assert table.sum(axis=1).to_dict() == gained[gained > 0].to_dict()
+
+
+def test_values_made_missing_counts_each_step_separately(lar_staged, population_rows):
+    table = clean.values_made_missing(lar_staged).reindex(
+        ["income", "census_tract", "loan_to_value_ratio"], fill_value=0
+    )
+    income_codes = sum(row["income"] in {"NA", "Exempt"} for row in population_rows)
+    no_tract = sum(row["census_tract"] == "NA" for row in population_rows)
+
+    assert table.loc["income", "placeholder_codes"] == income_codes
+    assert table.loc["census_tract", "census_gaps"] == no_tract
+    assert table.loc["census_tract", "placeholder_codes"] == 0
+    assert table.loc["loan_to_value_ratio", "census_gaps"] == 0

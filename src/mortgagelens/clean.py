@@ -24,7 +24,8 @@ a new state or year brings a code such as 'NA' into one of the numeric columns, 
 with an error naming the column, instead of the code silently becoming a missing value.
 
 Cleaning (build_clean_lar) turns the staged table into the cleaned one through small named
-steps, so a notebook can run them one at a time and show what each changes:
+steps, so each can be tested on its own. cleaning_funnel and values_made_missing count what the
+steps change, for the data cleaning notebook. The steps, in order:
 1. keep_decided_applications: keep action_taken 1-3, the applications with a lender decision.
 2. Six population filters (drop_reverse_mortgages, drop_business_loans,
    drop_open_end_lines_of_credit, keep_first_liens, keep_one_to_four_unit_homes,
@@ -523,6 +524,103 @@ def build_clean_lar(lar_staged: pd.DataFrame, filers: pd.DataFrame) -> pd.DataFr
     # The filters left gaps in the row labels; numbering the rows 0, 1, 2, ... again gives
     # the saved table a plain index
     return lar.reset_index(drop=True)
+
+
+# The row filters in the order build_clean_lar runs them, each with a label for the funnel
+ROW_FILTER_STEPS = (
+    ("Keep decided applications", keep_decided_applications),
+    ("Drop reverse mortgages and Exempt flags", drop_reverse_mortgages),
+    ("Drop business loans", drop_business_loans),
+    ("Drop lines of credit", drop_open_end_lines_of_credit),
+    ("Keep first liens", keep_first_liens),
+    ("Keep 1 to 4 unit homes", keep_one_to_four_unit_homes),
+    ("Keep site-built homes", keep_site_built_homes),
+)
+
+
+def _funnel_row(step_label: str, lar: pd.DataFrame, rows_before: int) -> dict:
+    """Describe the table left after one row filter.
+
+    Args:
+        step_label: The filter's label in the funnel.
+        lar: The table after the filter.
+        rows_before: The number of rows before the filter.
+
+    Returns:
+        The step label, rows left and dropped, lenders left, and the denial rate among the
+        rows with a lender decision (action_taken 1 to 3).
+    """
+    # Codes 4 to 8 have no decision on a full application, so they would dilute the rate
+    decided = lar[lar["action_taken"].isin(config.DECIDED_ACTION_CODES)]
+    return {
+        "step": step_label,
+        "rows_left": len(lar),
+        "rows_dropped": rows_before - len(lar),
+        "lenders_left": lar["lei"].nunique(),
+        "denial_rate": (decided["action_taken"] == config.DENIED_ACTION_CODE).mean(),
+    }
+
+
+def cleaning_funnel(lar_staged: pd.DataFrame) -> pd.DataFrame:
+    """Run the row filters in order and count what each one keeps.
+
+    Args:
+        lar_staged: The staged LAR table from build_staging.
+
+    Returns:
+        One row per step, starting with the staged table itself: rows_left, rows_dropped,
+        lenders_left and denial_rate, indexed by the step label.
+    """
+    funnel_rows = [_funnel_row("Staged table", lar_staged, len(lar_staged))]
+    lar = lar_staged
+    for step_label, row_filter in ROW_FILTER_STEPS:
+        rows_before = len(lar)
+        lar = row_filter(lar)
+        funnel_rows.append(_funnel_row(step_label, lar, rows_before))
+    return pd.DataFrame(funnel_rows).set_index("step")
+
+
+def _count_new_missing(lar_before: pd.DataFrame, lar_after: pd.DataFrame) -> pd.Series:
+    """Count, per column, the values a step turned into missing values.
+
+    Args:
+        lar_before: The table before the step.
+        lar_after: The table after the step, with the same columns.
+
+    Returns:
+        The number of new missing values in each column.
+    """
+    return lar_after.isna().sum() - lar_before.isna().sum()
+
+
+def values_made_missing(lar_staged: pd.DataFrame) -> pd.DataFrame:
+    """Count the values each blanking step turns into missing values.
+
+    Runs the same steps as build_clean_lar, up to blank_impossible_values.
+
+    Args:
+        lar_staged: The staged LAR table from build_staging.
+
+    Returns:
+        One row per column that gains any missing value, in the cleaned column order, and one
+        column per step: placeholder codes, census gaps and impossible values.
+    """
+    lar = lar_staged
+    for _, row_filter in ROW_FILTER_STEPS:
+        lar = row_filter(lar)
+    lar = drop_unused_columns(lar)
+    replaced = replace_placeholder_codes(lar)
+    typed = set_column_types(replaced)
+    without_gaps = blank_census_gaps(typed)
+    possible = blank_impossible_values(without_gaps)
+    counts = pd.DataFrame(
+        {
+            "placeholder_codes": _count_new_missing(lar, replaced),
+            "census_gaps": _count_new_missing(typed, without_gaps),
+            "impossible_values": _count_new_missing(without_gaps, possible),
+        }
+    )
+    return counts[counts.sum(axis=1) > 0]
 
 
 def write_lar(lar: pd.DataFrame, parquet_path: Path) -> Path:
