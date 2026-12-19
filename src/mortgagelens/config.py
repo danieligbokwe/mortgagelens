@@ -66,6 +66,18 @@ LOAN_AMOUNT_SUM_TOLERANCE_DOLLARS = 0.5
 
 # Seeds: random_state=42 for samplers and models
 RANDOM_STATE = 42
+# random_state=0 for splits
+SPLIT_RANDOM_STATE = 0
+
+# Modeling splits. The headline split is by time, so the model is judged on a year it never
+# saw, the way the app will use it: fit on 2023, check choices on 2024, then refit on 2023 and
+# 2024 and score 2025 once. The random split mixes all three years, for comparison.
+TRAIN_YEARS = (2023,)
+VALIDATION_YEAR = 2024
+FINAL_TRAIN_YEARS = (2023, 2024)
+TEST_YEAR = 2025
+RANDOM_SPLIT_TEST_SHARE = 0.25
+
 
 # Test fixture: real rows sampled from one download by scripts/make_sample_fixture.py.
 # Every action_taken code gets a floor of rows so tests see rare outcomes such as code 7.
@@ -169,6 +181,7 @@ STAGED_DECIMAL_COLUMNS = (
 DECIDED_ACTION_CODES = (1, 2, 3)
 # The outcome to model: denied is 1 for code 3 and 0 for codes 1 and 2
 DENIED_ACTION_CODE = 3
+TARGET = "denied"
 
 # Population filters narrow the data to standard home mortgages, because lenders judge other
 # products by different rules. They keep closed-end loans (paid out once, not a credit line),

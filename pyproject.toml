@@ -8,11 +8,14 @@ requires-python = ">=3.14,<3.15"
 # httpx downloads from the HMDA API. numpy does array math, such as the open-ended top band
 # (np.inf) in the notebooks; pandas installs it anyway, and this line declares it. pandas reads,
 # cleans and saves the tables, and pyarrow is the engine pandas uses for Parquet files.
+# scikit-learn builds and scores the model, and joblib saves the fitted pipeline.
 dependencies = [
     "httpx>=0.29.0",
+    "joblib>=1.6.0",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
+    "scikit-learn>=1.10.0",
 ]
 
 # Installs the `mortgagelens` command, so the whole data build is `uv run mortgagelens data`
@@ -26,9 +29,7 @@ requires = ["uv_build>=0.10.5,<0.11"]
 build-backend = "uv_build"
 
 [dependency-groups]
-# matplotlib and jupyter are only for the notebooks, so they sit in dev and the future API
-# image does not carry them. mortgagelens.plots, which draws the notebook charts, is the only
-# package module that imports matplotlib. jupyter already brings nbconvert and ipykernel.
+# Charts, notebooks and tests only (`uv run` installs this group); the data step and API skip it
 dev = [
     "jupyter>=1.1.1",
     "matplotlib>=3.11.2",
