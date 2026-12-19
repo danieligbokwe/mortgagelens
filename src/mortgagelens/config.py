@@ -78,6 +78,22 @@ FINAL_TRAIN_YEARS = (2023, 2024)
 TEST_YEAR = 2025
 RANDOM_SPLIT_TEST_SHARE = 0.25
 
+# Costs of the two errors, per applicant, for choosing the decision threshold. Telling
+# a denied applicant they are likely approved costs 3: they may skip other lenders, pay for an
+# appraisal and lose time. Telling an approved applicant they are likely denied costs 1: they
+# may shop around or wait. Denial is the positive class, so the first error is a false negative.
+FALSE_APPROVAL_COST = 3
+FALSE_DENIAL_COST = 1
+# Thresholds tried when searching for the lowest cost: 0, 0.01, ..., 1
+THRESHOLD_GRID_POINTS = 101
+
+# Evaluation: test rows are resampled this many times for the bootstrap confidence intervals.
+# 200 resamples steady the 2.5th and 97.5th percentiles and takes about half a minute
+# on one year of MA test rows.
+BOOTSTRAP_RESAMPLES = 200
+CONFIDENCE_LEVEL = 0.95
+# The calibration curve groups predictions into this many bins of equal size
+CALIBRATION_BINS = 10
 
 # Test fixture: real rows sampled from one download by scripts/make_sample_fixture.py.
 # Every action_taken code gets a floor of rows so tests see rare outcomes such as code 7.
