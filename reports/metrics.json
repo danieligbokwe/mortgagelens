@@ -1,0 +1,191 @@
+{
+  "model": "logistic regression",
+  "features": [
+    "loan_amount",
+    "property_value",
+    "income",
+    "loan_to_value_ratio",
+    "loan_term",
+    "loan_type",
+    "loan_purpose",
+    "occupancy_type",
+    "total_units",
+    "derived_msa_md",
+    "debt_to_income_ratio"
+  ],
+  "train_years": [
+    2023
+  ],
+  "validation_year": 2024,
+  "final_train_years": [
+    2023,
+    2024
+  ],
+  "test_year": 2025,
+  "validation": {
+    "unweighted": {
+      "rows": 76117,
+      "denial_rate": 0.13178396416043722,
+      "mean_predicted": 0.13415691321658046,
+      "pr_auc": 0.5407455857384489,
+      "roc_auc": 0.8177879794077093,
+      "brier": 0.0843210661820637,
+      "threshold": 0.24,
+      "balanced_accuracy": 0.7169489356170221,
+      "precision": 0.4712117129255367,
+      "recall": 0.5229787658259396,
+      "cost_per_applicant": 0.2659327088561031
+    },
+    "balanced": {
+      "rows": 76117,
+      "denial_rate": 0.13178396416043722,
+      "mean_predicted": 0.39305265551928453,
+      "pr_auc": 0.5353944292094954,
+      "roc_auc": 0.817948855265078,
+      "brier": 0.1669422822237625,
+      "threshold": 0.7,
+      "balanced_accuracy": 0.7049878776211382,
+      "precision": 0.5044885177453027,
+      "recall": 0.48180640015950554,
+      "cost_per_applicant": 0.2672333381504789
+    }
+  },
+  "chosen_variant": "unweighted",
+  "break_even_threshold": 0.25,
+  "cost_threshold": 0.24,
+  "test": {
+    "train_rows": 144529,
+    "at_cost_threshold": {
+      "rows": 84422,
+      "denial_rate": 0.11806164269977021,
+      "mean_predicted": 0.1308226966120338,
+      "pr_auc": 0.5265111278407304,
+      "roc_auc": 0.8163716417559183,
+      "brier": 0.07702078553324154,
+      "threshold": 0.24,
+      "balanced_accuracy": 0.713627208725063,
+      "precision": 0.47411831626848694,
+      "recall": 0.501755794120598,
+      "cost_per_applicant": 0.24217620999265593
+    },
+    "intervals": {
+      "denial_rate": [
+        0.11565557556087276,
+        0.12025390301106346
+      ],
+      "mean_predicted": [
+        0.1297362366360302,
+        0.13193084830008114
+      ],
+      "pr_auc": [
+        0.5176063460681667,
+        0.5370506196824992
+      ],
+      "roc_auc": [
+        0.8114729007607865,
+        0.8209205900542742
+      ],
+      "brier": [
+        0.07571439586693451,
+        0.07826701113063446
+      ],
+      "balanced_accuracy": [
+        0.7086531997349423,
+        0.718228630705365
+      ],
+      "precision": [
+        0.46438802432416754,
+        0.4836412968718667
+      ],
+      "recall": [
+        0.49247035398590727,
+        0.5108939931668546
+      ],
+      "cost_per_applicant": [
+        0.23692195162398427,
+        0.24648788230556015
+      ]
+    },
+    "at_default_threshold": {
+      "rows": 84422,
+      "denial_rate": 0.11806164269977021,
+      "mean_predicted": 0.1308226966120338,
+      "pr_auc": 0.5265111278407304,
+      "roc_auc": 0.8163716417559183,
+      "brier": 0.07702078553324154,
+      "threshold": 0.5,
+      "balanced_accuracy": 0.6371755084034381,
+      "precision": 0.7378565921356978,
+      "recall": 0.2880505668706732,
+      "cost_per_applicant": 0.2642439174622729
+    },
+    "cost_with_no_model": 0.3541849280993106,
+    "complete_row_share": 0.9271990713321172,
+    "complete_rows": {
+      "rows": 78276,
+      "denial_rate": 0.10516633450866165,
+      "mean_predicted": 0.12458246633332226,
+      "pr_auc": 0.5237478104101696,
+      "roc_auc": 0.8180736935367406,
+      "brier": 0.06894629607403453,
+      "threshold": 0.24,
+      "balanced_accuracy": 0.7171072643551166,
+      "precision": 0.46629784351360504,
+      "recall": 0.5017006802721088,
+      "cost_per_applicant": 0.2176018192038428
+    },
+    "incomplete_rows": {
+      "rows": 6146,
+      "denial_rate": 0.28229742922225837,
+      "mean_predicted": 0.21029882178229542,
+      "pr_auc": 0.5560133357582583,
+      "roc_auc": 0.7055394654573941,
+      "brier": 0.17985819798180774,
+      "threshold": 0.24,
+      "balanced_accuracy": 0.6580592009627491,
+      "precision": 0.5150798344175045,
+      "recall": 0.5020172910662825,
+      "cost_per_applicant": 0.5551578262284412
+    },
+    "calibration": {
+      "mean_predicted": [
+        0.01987578059679275,
+        0.030675807921230303,
+        0.03905231293212039,
+        0.04760780813256779,
+        0.05805364123243192,
+        0.07438154945518284,
+        0.10747321758578647,
+        0.1577947497921278,
+        0.22098263876681795,
+        0.5522926765894343
+      ],
+      "observed_rate": [
+        0.0271230605235106,
+        0.02392797915185975,
+        0.0328121298270552,
+        0.036128879412461505,
+        0.04714522624970386,
+        0.06041222459132907,
+        0.09808102345415778,
+        0.12757640369580667,
+        0.19166074389954987,
+        0.5357100556674168
+      ]
+    }
+  },
+  "random_split": {
+    "train_rows": 171713,
+    "rows": 57238,
+    "denial_rate": 0.12613997693839757,
+    "mean_predicted": 0.12679396635523477,
+    "pr_auc": 0.5522693512620469,
+    "roc_auc": 0.8224100044205693,
+    "brier": 0.07954024602278277,
+    "threshold": 0.24,
+    "balanced_accuracy": 0.7185709488074598,
+    "precision": 0.5153097220262453,
+    "recall": 0.5058171745152354,
+    "cost_per_applicant": 0.24702120968587302
+  }
+}

@@ -23,6 +23,17 @@ LAR_STAGED_PATH = INTERIM_DIR / "lar_staged.parquet"
 # Processed: the cleaned table used for analysis and modeling (mortgagelens.clean)
 PROCESSED_DIR = DATA_DIR / "processed"
 LAR_PROCESSED_PATH = PROCESSED_DIR / "lar.parquet"
+# Model artifacts: the fitted pipeline is rebuilt by `mortgagelens train` and stays out of git;
+# the reports (metrics, odds ratios, figures) are small and committed, so every number the
+# notebooks and README quote can be checked against a file
+MODELS_DIR = REPO_ROOT / "models"
+BASELINE_MODEL_PATH = MODELS_DIR / "baseline_logit.joblib"
+REPORTS_DIR = REPO_ROOT / "reports"
+FIGURES_DIR = REPORTS_DIR / "figures"
+METRICS_PATH = REPORTS_DIR / "metrics.json"
+ODDS_RATIOS_PATH = REPORTS_DIR / "baseline_odds_ratios.csv"
+CALIBRATION_FIGURE_PATH = FIGURES_DIR / "baseline_calibration.png"
+PR_CURVE_FIGURE_PATH = FIGURES_DIR / "baseline_pr_curve.png"
 # Parquet compression. The default, snappy, is built for speed and shrinks files only
 # moderately; zstd takes a little longer to write but packs repetitive text (the same codes
 # and labels on every row) much tighter, and still reads back quickly.
@@ -94,6 +105,9 @@ BOOTSTRAP_RESAMPLES = 200
 CONFIDENCE_LEVEL = 0.95
 # The calibration curve groups predictions into this many bins of equal size
 CALIBRATION_BINS = 10
+# Logistic regression stops after this many solver steps; the default 100 can stop before
+# the fit settles on about 145,000 rows with 43 columns
+LOGIT_MAX_ITER = 5000
 
 # Test fixture: real rows sampled from one download by scripts/make_sample_fixture.py.
 # Every action_taken code gets a floor of rows so tests see rare outcomes such as code 7.

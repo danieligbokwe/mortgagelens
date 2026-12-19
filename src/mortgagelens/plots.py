@@ -1,17 +1,23 @@
-"""Charts for the notebooks: denial rates by group and the cleaning funnel.
+"""Charts for the notebooks and model reports: denial rates by group, the cleaning funnel, and
+the model's calibration and precision-recall curves.
 
 The look: light gray for context,
 dark gray for a group we compare against, one accent color for the point, labels on the bars
 instead of axis ticks, and a title that states the takeaway. The matplotlib calls (barh,
-bar_label) follow the matplotlib docs.
+bar_label) follow the matplotlib docs; the precision-recall curve uses scikit-learn's
+PrecisionRecallDisplay
+(https://scikit-learn.org/stable/modules/generated/sklearn.metrics.PrecisionRecallDisplay.html).
 
-Reads:  tables from mortgagelens.eda.denial_rate_by and mortgagelens.clean.cleaning_funnel.
+Reads:  tables from mortgagelens.eda.denial_rate_by, mortgagelens.clean.cleaning_funnel and
+        mortgagelens.evaluate.calibration_table; outcomes and predicted probabilities.
 Writes: nothing; each function draws a figure and returns its axes.
 """
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
+from sklearn.metrics import PrecisionRecallDisplay
 
 CONTEXT_COLOR = "#b3b3b3"
 COMPARISON_COLOR = "#666666"
@@ -23,6 +29,9 @@ CHART_WIDTH_INCHES = 8
 BAR_HEIGHT_INCHES = 0.3
 TITLE_AND_LABEL_HEIGHT_INCHES = 1.4
 FUNNEL_FIGURE_SIZE_INCHES = (9, 3.8)
+CURVE_FIGURE_SIZE_INCHES = (6, 5)
+# Resolution of the report charts saved to reports/figures/
+FIGURE_DPI = 120
 # The x-axis runs this many times past the longest bar, leaving room for the bar labels; the
 # funnel's labels are longer, so it needs more room
 RATE_LABEL_ROOM = 1.5
@@ -153,4 +162,75 @@ def plot_cleaning_funnel(funnel: pd.DataFrame) -> Axes:
         f"({rows_kept / rows_start:.0%})",
         loc="left",
     )
+    return ax
+
+
+def _new_curve_axes(ax: Axes | None) -> Axes:
+    """Return ax, or the axes of a new square-ish figure for a curve."""
+    if ax is None:
+        _, ax = plt.subplots(figsize=CURVE_FIGURE_SIZE_INCHES, layout="constrained")
+    return ax
+
+
+def plot_calibration(calibration: pd.DataFrame, title: str, ax: Axes | None = None) -> Axes:
+    """Draw predicted against actual denial rates, with the diagonal a perfect model follows.
+
+    Args:
+        calibration: A table from evaluate.calibration_table.
+        title: The chart title, which states the takeaway.
+        ax: Axes to draw on; by default a new figure.
+
+    Returns:
+        The chart's axes.
+    """
+    ax = _new_curve_axes(ax)
+    top = max(calibration["mean_predicted"].max(), calibration["observed_rate"].max())
+    ax.plot([0, top], [0, top], color=CONTEXT_COLOR, linestyle="--", label="Perfect calibration")
+    ax.plot(
+        calibration["mean_predicted"],
+        calibration["observed_rate"],
+        color=ACCENT_COLOR,
+        marker="o",
+        label="Model, one dot per tenth of applications",
+    )
+    ax.set_xlabel("Predicted chance of denial")
+    ax.set_ylabel("Share actually denied")
+    ax.xaxis.set_major_formatter("{x:.0%}")
+    ax.yaxis.set_major_formatter("{x:.0%}")
+    ax.legend(frameon=False, loc="upper left")
+    ax.set_title(title, loc="left")
+    return ax
+
+
+def plot_precision_recall(
+    y_true: np.ndarray, p_denied: np.ndarray, title: str, ax: Axes | None = None
+) -> Axes:
+    """Draw the precision-recall curve, with the denial rate a random guess would score.
+
+    Args:
+        y_true: Outcomes, 1 denied and 0 approved.
+        p_denied: Predicted probabilities of denial.
+        title: The chart title, which states the takeaway.
+        ax: Axes to draw on; by default a new figure.
+
+    Returns:
+        The chart's axes.
+    """
+    ax = _new_curve_axes(ax)
+    denial_rate = float(np.mean(y_true))
+    ax.axhline(
+        denial_rate,
+        color=CONTEXT_COLOR,
+        linestyle="--",
+        label=f"Random guess (denial rate, {denial_rate:.1%})",
+    )
+    PrecisionRecallDisplay.from_predictions(
+        y_true, p_denied, ax=ax, name="Model", curve_kwargs={"color": ACCENT_COLOR}
+    )
+    ax.set_xlabel("Recall (share of denials flagged)")
+    ax.set_ylabel("Precision (share of flags that were denials)")
+    ax.xaxis.set_major_formatter("{x:.0%}")
+    ax.yaxis.set_major_formatter("{x:.0%}")
+    ax.legend(frameon=False, loc="upper right")
+    ax.set_title(title, loc="left")
     return ax

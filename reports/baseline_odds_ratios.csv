@@ -1,0 +1,44 @@
+feature,label,coefficient,odds_ratio
+cat__debt_to_income_ratio_>60%,DTI: Over 60%,4.604580672955215,99.94106606957911
+cat__loan_purpose_4,Loan purpose: Other purpose,1.9885792743749264,7.30514777559807
+cat__loan_purpose_2,Loan purpose: Home improvement,1.925064755364837,6.855592587925061
+cat__loan_purpose_32,Loan purpose: Cash-out refinance,1.9244029572748949,6.851057070808771
+cat__debt_to_income_ratio_50%-60%,DTI: 50% to 60%,1.3449090188374087,3.837837353811189
+cat__loan_purpose_31,Loan purpose: Refinance,1.2691651761969627,3.5578811183660197
+cat__total_units_4,Units: 4 units,1.0995294042682318,3.002752608837684
+cat__total_units_3,Units: 3 units,0.8009825125198864,2.2277286248617796
+cat__debt_to_income_ratio_<20%,DTI: Under 20%,0.7839998651930613,2.190215334374399
+cat__derived_msa_md_11200,"Metro: Amherst Town-Northampton, MA",-0.6273911488590782,0.5339830677494218
+log__loan_amount,Loan amount (log),-0.6011412722873763,0.5481856498610783
+cat__loan_type_3,Loan type: VA,-0.5085510994561119,0.6013662678015638
+cat__debt_to_income_ratio_30%-<36%,DTI: 30% to 35%,0.48610253406915566,1.6259667046470874
+num__loan_to_value_ratio,Loan-to-value ratio,0.4832270768318257,1.621298022433403
+cat__derived_msa_md_44140,"Metro: Springfield, MA",-0.45480035227663373,0.6345746466857634
+cat__derived_msa_md_38340,"Metro: Pittsfield, MA",-0.39745857904227433,0.672025778022443
+cat__total_units_2,Units: 2 units,0.29004416099148045,1.3364865072915502
+cat__derived_msa_md_12700,"Metro: Barnstable Town, MA",-0.2848912180698353,0.7520960643311236
+log__property_value,Property value (log),0.2724553969802551,1.3131848855948434
+cat__derived_msa_md_39300,"Metro: Providence-Warwick, RI-MA",-0.2537030902845177,0.7759221466728101
+cat__loan_type_4,Loan type: USDA,0.24630884117771823,1.2792946113910515
+cat__derived_msa_md_49340,"Metro: Worcester, MA",-0.21090660807779452,0.8098496967694898
+cat__debt_to_income_ratio_48,DTI: 48%,0.19518533627855103,1.215536248579223
+log__income,Income (log),-0.17858465264738685,0.8364532458985857
+cat__debt_to_income_ratio_36,DTI: 36%,-0.16510203511935573,0.847807193566249
+cat__occupancy_type_3,Occupancy: Investment property,0.14851548126381892,1.160110757616104
+cat__debt_to_income_ratio_45,DTI: 45%,0.14797316980690736,1.1594817868254104
+cat__debt_to_income_ratio_39,DTI: 39%,-0.1416746074002263,0.8679036199591819
+cat__derived_msa_md_15764,"Metro: Cambridge-Newton-Framingham, MA",-0.14138001199969996,0.8681593380385576
+cat__debt_to_income_ratio_44,DTI: 44%,-0.14047145095880995,0.8689484722243882
+cat__debt_to_income_ratio_46,DTI: 46%,0.1333252999222513,1.1426216326095666
+num__loan_term,Loan term,0.12722084592066968,1.1356677976889629
+cat__occupancy_type_2,Occupancy: Second home,0.10889116824204984,1.1150409918664081
+cat__debt_to_income_ratio_42,DTI: 42%,-0.10300929183481354,0.902118591105642
+cat__debt_to_income_ratio_38,DTI: 38%,-0.09631576446099416,0.9081772007037723
+cat__debt_to_income_ratio_47,DTI: 47%,0.08430619224821874,1.0879619683348658
+cat__debt_to_income_ratio_41,DTI: 41%,-0.06733031034370354,0.9348863476999767
+cat__derived_msa_md_99999,Metro: Outside any metro area,-0.0659473077931128,0.9361801923923855
+cat__debt_to_income_ratio_49,DTI: 49%,0.03148131725873913,1.031982095161071
+cat__debt_to_income_ratio_37,DTI: 37%,0.028656942957759505,1.029071503687144
+cat__debt_to_income_ratio_43,DTI: 43%,0.018619101193637574,1.0187935174680216
+cat__loan_type_2,Loan type: FHA,0.01179650964997645,1.011866362874454
+cat__debt_to_income_ratio_40,DTI: 40%,-0.008920687359042858,0.991118983919769

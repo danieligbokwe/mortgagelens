@@ -8,6 +8,9 @@ Commands:
           data/processed/lar.parquet (decided first-lien home loans, placeholder codes
           as missing values, the denied outcome and lender names), logging the row count
           after each cleaning step.
+    train Train the baseline logistic regression on the cleaned table, score it on the
+          validation and test years, and save the model, metrics, odds ratios and charts
+          (see mortgagelens.train).
 
 Reads:  command-line arguments; defaults from mortgagelens.config.
 Writes: for `data`: data/raw/lar_{state}_{year}.csv, data/raw/filers_{year}.json,
@@ -16,6 +19,8 @@ Writes: for `data`: data/raw/lar_{state}_{year}.csv, data/raw/filers_{year}.json
         (see mortgagelens.load);
         data/interim/lar_staged.parquet and data/processed/lar.parquet
         (see mortgagelens.clean).
+        for `train`: models/baseline_logit.joblib, reports/metrics.json,
+        reports/baseline_odds_ratios.csv and reports/figures/*.png.
 """
 
 import argparse
@@ -145,6 +150,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=",".join(str(year) for year in config.YEARS),
         help="Comma-separated activity years (default: %(default)s).",
     )
+    subparsers.add_parser(
+        "train",
+        help="Train and evaluate the baseline model on data/processed/lar.parquet.",
+    )
     return parser
 
 
@@ -156,3 +165,9 @@ def main() -> None:
     args = build_parser().parse_args()
     if args.command == "data":
         run_data(args.states, args.years)
+    elif args.command == "train":
+        # Imported here because train needs matplotlib, a dev dependency, which the data
+        # step does not
+        from mortgagelens import train
+
+        train.run_baseline()
