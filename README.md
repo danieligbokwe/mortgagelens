@@ -21,9 +21,10 @@ between groups are not proof of discrimination.
 ## Run it locally
 
 ```bash
-uv sync                  # creates a Python 3.14 environment with pinned dependencies
-uv run mortgagelens data # downloads Massachusetts 2023 to 2025 HMDA data and checks it
-uv run pytest -q         # runs the tests
+uv sync                   # creates a Python 3.14 environment with pinned dependencies
+uv run mortgagelens data  # downloads Massachusetts 2023 to 2025 HMDA data and checks it
+uv run mortgagelens train # trains and scores the baseline model
+uv run pytest -q          # runs the tests
 ```
 
 `uv run mortgagelens data` downloads every mortgage application for the chosen states and
@@ -38,6 +39,13 @@ as "NA" (not applicable) and "Exempt" (a small lender was allowed to skip the fi
 missing values, and adds the lender's name and whether each application was denied. The result
 is `data/processed/lar.parquet`. None of these files are committed.
 
+`uv run mortgagelens train` fits the baseline model, a logistic regression on what a borrower
+can enter (loan amount, property value, income, loan type and purpose, metro area, debt-to-income
+band and a few more). It is trained on 2023 and 2024 and scored once on 2025, takes about two
+minutes, and writes its scores to `reports/metrics.json`, a table of how much each input goes
+with higher or lower odds of denial to `reports/baseline_odds_ratios.csv`, and two charts to
+`reports/figures/`. The fitted model goes to `models/`, which is not committed.
+
 Other states and years:
 
 ```bash
@@ -49,6 +57,8 @@ uv run mortgagelens data --states MA,NY --years 2024,2025
 - `notebooks/01_data_quality.ipynb` checks whether the data is clean enough to model and shows
   what cleaning removed.
 - `notebooks/02_eda_denial_rates.ipynb` looks at which application details go with a denial.
+- `notebooks/03_baseline_logit.ipynb` shows how well the baseline model predicts 2025 denials.
+  It needs `uv run mortgagelens train` first.
 
 `docs/data_dictionary.md` describes every column and code. To re-run a notebook and save its
 outputs, run the commands below. On Windows, `PYTHONUTF8=1` makes Python read and write the
@@ -57,4 +67,5 @@ notebooks as UTF-8.
 ```bash
 PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_data_quality.ipynb
 PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/02_eda_denial_rates.ipynb
+PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/03_baseline_logit.ipynb
 ```
