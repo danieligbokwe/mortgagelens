@@ -131,7 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
         "data",
         help="Download and validate HMDA rows, convert them to Parquet, then stage and clean them.",
     )
-    # Defaults are written as text ("MA", "2024,2025") so --help shows them the way a user
+    # Defaults are written as text ("MA", "2023,2024,2025") so --help shows them the way a user
     # types them; argparse runs string defaults through `type`, so they still become lists
     data_parser.add_argument(
         "--states",

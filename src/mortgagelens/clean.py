@@ -11,7 +11,7 @@ to work with without changing what they say. It keeps every row and makes only t
    "co-applicant_age" -> co_applicant_age, "aus-1" -> aus_1, ...). The MSA/MD is the
    Metropolitan Statistical Area / Division, the metro area; AUS is the automated
    underwriting system, the software a lender uses to screen an application.
-2. Columns holding no placeholder codes in the MA 2024-2025 data are stored as numbers
+2. Columns holding no placeholder codes in the MA 2023-2025 data are stored as numbers
    (config.STAGED_INTEGER_COLUMNS and config.STAGED_DECIMAL_COLUMNS). A placeholder code
    stands in for a missing value:
    - 'NA': not applicable
@@ -41,8 +41,10 @@ steps change, for the data cleaning notebook. The steps, in order:
    ordered categories.
 5. blank_census_gaps: census tract and county values that mark a gap in the data become
    missing.
-6. blank_impossible_values: incomes and loan-to-value ratios that can't be true become missing.
-7. add_denied_target and add_lender_names: add the outcome to model and each lender's name.
+6. recode_metros_to_current_boundaries: years before the 2024 metro boundary change get the
+   metro codes their county has today.
+7. blank_impossible_values: incomes and loan-to-value ratios that can't be true become missing.
+8. add_denied_target and add_lender_names: add the outcome to model and each lender's name.
 Every step returns a new table and leaves its input unchanged. Type conversions are strict,
 like staging: a value outside its expected codes or categories raises an error.
 
@@ -382,6 +384,31 @@ def blank_census_gaps(lar: pd.DataFrame) -> pd.DataFrame:
     return lar
 
 
+def recode_metros_to_current_boundaries(lar: pd.DataFrame) -> pd.DataFrame:
+    """Give rows from before the 2024 metro boundary change the metro code their county has now.
+
+    The federal metro boundaries changed for 2024, and HMDA codes each year's rows to the
+    boundaries in force that year. In MA 2023, Hampshire County is coded 44140 (Springfield),
+    but from 2024 it is 11200 (Amherst Town-Northampton); Franklin County is coded 44140 in
+    2023 but 99999 (outside any metro area) from 2024. Recoding the earlier years by county
+    (config.CURRENT_MSA_MD_BY_COUNTY) makes a metro code mean the same place in every year.
+
+    Args:
+        lar: A LAR table after blank_census_gaps, with activity_year, county_code and
+            derived_msa_md.
+
+    Returns:
+        A new table where rows before config.METRO_BOUNDARIES_CURRENT_FROM_YEAR in the listed
+        counties carry the current metro code; every other row is unchanged.
+    """
+    lar = lar.copy()
+    current_codes = lar["county_code"].map(config.CURRENT_MSA_MD_BY_COUNTY)
+    earlier_year = lar["activity_year"] < config.METRO_BOUNDARIES_CURRENT_FROM_YEAR
+    recode = earlier_year & current_codes.notna()
+    lar.loc[recode, "derived_msa_md"] = current_codes[recode]
+    return lar
+
+
 def blank_impossible_values(lar: pd.DataFrame) -> pd.DataFrame:
     """Turn incomes and loan-to-value ratios that can't be true into missing values; extreme
     but possible values are kept as reported, not capped.
@@ -435,7 +462,7 @@ def add_lender_names(lar: pd.DataFrame, filers: pd.DataFrame) -> pd.DataFrame:
 
     The LEI (Legal Entity Identifier) is a lender's 20-character ID; the filers list maps it
     to the lender's name for each year. A lender missing from the list gets a missing name
-    and a warning in the log (every MA 2024-2025 lender is in the list).
+    and a warning in the log (every MA 2023-2025 lender is in the list).
 
     Args:
         lar: A LAR table with lei and activity_year.
@@ -516,6 +543,7 @@ def build_clean_lar(lar_staged: pd.DataFrame, filers: pd.DataFrame) -> pd.DataFr
     lar = _run_step(set_column_types, lar)
     # The gap and impossible-value checks compare numbers, so they follow set_column_types
     lar = _run_step(blank_census_gaps, lar)
+    lar = _run_step(recode_metros_to_current_boundaries, lar)
     lar = _run_step(blank_impossible_values, lar)
     lar = _run_step(add_denied_target, lar)
     lar = _run_step(add_lender_names, lar, filers)

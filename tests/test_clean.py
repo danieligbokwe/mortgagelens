@@ -492,6 +492,35 @@ def test_rows_outside_any_metro_keep_their_metro_code(lar_typed):
     assert (lar_blanked["derived_msa_md"] == "99999").sum() == 2
 
 
+def test_metros_before_2024_take_their_county_code_today(lar_staged):
+    # The fixture rows are from 2025, so copies are relabeled as 2023 with the 2023 code,
+    # Springfield (44140), in the two counties whose metro changed for 2024. The staged table is
+    # used because the fixture's one Franklin County row is a withdrawn application, which the
+    # row filters drop; the step needs only the year, county and metro columns
+    as_2023 = lar_staged.assign(activity_year=2023)
+    changed_counties = as_2023["county_code"].isin(config.CURRENT_MSA_MD_BY_COUNTY)
+    as_2023.loc[changed_counties, "derived_msa_md"] = "44140"
+
+    recoded = clean.recode_metros_to_current_boundaries(as_2023)
+
+    hampshire = as_2023["county_code"] == "25015"
+    franklin = as_2023["county_code"] == "25011"
+    # 8 fixture rows are in Hampshire County and 1 in Franklin County
+    assert (hampshire.sum(), franklin.sum()) == (8, 1)
+    assert (recoded.loc[hampshire, "derived_msa_md"] == "11200").all()
+    assert (recoded.loc[franklin, "derived_msa_md"] == "99999").all()
+    pd.testing.assert_series_equal(
+        recoded.loc[~changed_counties, "derived_msa_md"],
+        as_2023.loc[~changed_counties, "derived_msa_md"],
+    )
+
+
+def test_metros_from_2024_on_are_left_as_reported(lar_typed):
+    recoded = clean.recode_metros_to_current_boundaries(lar_typed)
+
+    pd.testing.assert_series_equal(recoded["derived_msa_md"], lar_typed["derived_msa_md"])
+
+
 def test_impossible_incomes_and_ratios_become_missing(lar_typed):
     lar_blanked = clean.blank_impossible_values(lar_typed)
     # income is in thousands of dollars; $0 or less can't be true
@@ -581,6 +610,7 @@ def test_no_cleaning_step_changes_its_input(lar_staged, filers_2025_excerpt):
         clean.replace_placeholder_codes,
         clean.set_column_types,
         clean.blank_census_gaps,
+        clean.recode_metros_to_current_boundaries,
         clean.blank_impossible_values,
         clean.add_denied_target,
     ]
@@ -680,6 +710,7 @@ def test_steps_one_by_one_equal_build_clean_lar(lar_staged, filers_2025_excerpt,
         clean.replace_placeholder_codes,
         clean.set_column_types,
         clean.blank_census_gaps,
+        clean.recode_metros_to_current_boundaries,
         clean.blank_impossible_values,
         clean.add_denied_target,
     ]

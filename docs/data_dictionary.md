@@ -1,6 +1,6 @@
 # Data dictionary
 
-This file describes the HMDA (Home Mortgage Disclosure Act) loan-level table for Massachusetts, 2024 and 2025. The staged table (`data/interim/lar_staged.parquet`) has 99 columns and the cleaned table (`data/processed/lar.parquet`) has 47. Codes and units follow the [HMDA public LAR data field definitions](https://ffiec.cfpb.gov/documentation/publications/loan-level-datasets/lar-data-fields/).
+This file describes the HMDA (Home Mortgage Disclosure Act) loan-level table for Massachusetts, 2023 to 2025. The staged table (`data/interim/lar_staged.parquet`) has 99 columns and the cleaned table (`data/processed/lar.parquet`) has 47. Codes and units follow the [HMDA public LAR data field definitions](https://ffiec.cfpb.gov/documentation/publications/loan-level-datasets/lar-data-fields/).
 
 Each row is one mortgage application, or a loan bought from another lender, reported under HMDA. Column names are the official ones with hyphens turned into underscores (`derived_msa-md` is `derived_msa_md`).
 
@@ -27,9 +27,9 @@ The last column says whether the column is kept in the cleaned table.
 
 | Column | Description | Cleaned |
 | :--- | :--- | :--- |
-| `activity_year` | Year the application was acted on (2024 or 2025) | Yes |
+| `activity_year` | Year the application was acted on (2023, 2024 or 2025) | Yes |
 | `lei` | Legal Entity Identifier: the 20-character ID of the lender | Yes |
-| `derived_msa_md` | Metro area code (a metropolitan statistical area, or a division of a large one), e.g. 14454 Boston; `99999` means outside any metro area | Yes |
+| `derived_msa_md` | Metro area code (a metropolitan statistical area, or a division of a large one), e.g. 14454 Boston; `99999` means outside any metro area; 2023 rows in Hampshire and Franklin counties are recoded to their 2024 codes (11200 Amherst Town-Northampton, 99999) | Yes |
 | `state_code` | Two-letter state code; always `MA` here | Yes |
 | `county_code` | 5-digit county code (2 digits for the state, 3 for the county), e.g. 25025 Suffolk County | Yes |
 | `census_tract` | 11-digit census tract code; a tract is a neighborhood of about 4,000 people | Yes |

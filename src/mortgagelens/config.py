@@ -34,7 +34,7 @@ API_BASE_URL = "https://ffiec.cfpb.gov/v2/data-browser-api/view/"
 
 # Default scope for `mortgagelens data`: one state until the pipeline is proven
 STATES = ("MA",)
-YEARS = (2024, 2025)
+YEARS = (2023, 2024, 2025)
 
 # action_taken is the outcome of each application:
 #   1 loan originated                  5 file closed for incompleteness
@@ -58,9 +58,10 @@ FIRST_RETRY_WAIT_SECONDS = 5.0
 # Validation
 # The API reports each outcome's total loan amount as a decimal like 1.764705E9. Public HMDA
 # rounds loan_amount to the middle of a $10,000 band ($5,000, $15,000, ...), so every total is
-# a whole number of dollars and is stored exactly on both sides. On 2026-12-12 the MA 2024 and
-# 2025 downloads matched the API to the dollar for all 8 codes. The half-dollar tolerance only
-# absorbs formatting noise: one missing loan moves a total by at least $5,000.
+# a whole number of dollars and is stored exactly on both sides. The MA 2024 and 2025
+# downloads (2026-12-12) and the MA 2023 download (2026-12-19) matched the API to the dollar
+# for all 8 codes. The half-dollar tolerance only absorbs formatting noise: one missing loan
+# moves a total by at least $5,000.
 LOAN_AMOUNT_SUM_TOLERANCE_DOLLARS = 0.5
 
 # Seeds: random_state=42 for samplers and models
@@ -80,7 +81,7 @@ FIXTURE_ROWS = FIXTURE_SAMPLE_ROWS + FIXTURE_EDGE_CASE_ROWS
 # Staging: which columns are stored as numbers. Names are the snake_case staging names.
 # Every column in neither list stays text, exactly as reported.
 #
-# These columns hold no placeholder codes (NA, Exempt, 1111, 8888, 9999) in the MA 2024-2025
+# These columns hold no placeholder codes (NA, Exempt, 1111, 8888, 9999) in the MA 2023-2025
 # data, so they can be whole numbers. A placeholder code stands in for a missing value: 'NA'
 # (not applicable), 'Exempt' (a small lender legally skipped the field), 1111 (Exempt, in
 # code columns), 8888 / 9999 (not applicable / no co-applicant, in age columns).
@@ -341,7 +342,7 @@ AGE_COLUMNS = ("applicant_age", "co_applicant_age")
 # The census tract and county codes are left out: blank_census_gaps handles their 'NA'
 # together with the tract fields. tract_owner_occupied_units is left out too: it is a Census count,
 # not something a lender reports, so it is never Exempt, and its 1111 is a real count (the
-# same two MA tracts report 1,111 owner-occupied homes in both 2024 and 2025).
+# same two MA tracts report 1,111 owner-occupied homes in 2023, 2024 and 2025).
 PLACEHOLDER_COLUMNS = (
     "conforming_loan_limit",
     "loan_to_value_ratio",
@@ -467,6 +468,11 @@ ZERO_IS_MISSING_COLUMNS = (
     "tract_to_msa_income_percentage",
     "ffiec_msa_md_median_family_income",
 )
+
+# Metro codes by county for years before the 2024 boundary change; see
+# clean.recode_metros_to_current_boundaries
+METRO_BOUNDARIES_CURRENT_FROM_YEAR = 2024
+CURRENT_MSA_MD_BY_COUNTY = {"25015": "11200", "25011": "99999"}
 
 # Values that can't be true become missing; nothing is clipped, so values that are extreme
 # but possible stay as reported. income is the yearly income the lender relied on, in
