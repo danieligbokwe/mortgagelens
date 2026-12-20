@@ -1,7 +1,7 @@
-"""Charts for the notebooks and model reports: denial rates by group, the cleaning funnel, and
-the model's calibration and precision-recall curves.
+"""Charts for the notebooks and model reports: denial rates by group, the cleaning funnel, the
+models' calibration and precision-recall curves, and scores compared across models or inputs.
 
-The look: light gray for context,
+The charts use light gray for context,
 dark gray for a group we compare against, one accent color for the point, labels on the bars
 instead of axis ticks, and a title that states the takeaway. The matplotlib calls (barh,
 bar_label) follow the matplotlib docs; the precision-recall curve uses scikit-learn's
@@ -232,5 +232,79 @@ def plot_precision_recall(
     ax.xaxis.set_major_formatter("{x:.0%}")
     ax.yaxis.set_major_formatter("{x:.0%}")
     ax.legend(frameon=False, loc="upper right")
+    ax.set_title(title, loc="left")
+    return ax
+
+
+def plot_score_bars(
+    scores: pd.Series,
+    title: str,
+    xlabel: str,
+    highlight: tuple[str, ...] = (),
+    reference: float | None = None,
+    reference_label: str = "",
+    ax: Axes | None = None,
+) -> Axes:
+    """Draw one score per group as horizontal bars, largest at the top.
+
+    Args:
+        scores: Scores indexed by group name, such as each model's PR-AUC.
+        title: The chart title, which states the takeaway.
+        xlabel: What the score is.
+        highlight: Group names to draw in the accent color; the rest are light gray.
+        reference: A value to mark with a dashed line, such as a random guess's PR-AUC.
+        reference_label: What the dashed line is, added to the x-axis label.
+        ax: Axes to draw on; by default a new figure.
+
+    Returns:
+        The chart's axes.
+    """
+    scores = scores.sort_values(ascending=False)
+    if ax is None:
+        figure_height = BAR_HEIGHT_INCHES * len(scores) + TITLE_AND_LABEL_HEIGHT_INCHES
+        _, ax = plt.subplots(figsize=(CHART_WIDTH_INCHES, figure_height), layout="constrained")
+    if reference is not None:
+        ax.axvline(reference, color="black", linestyle="--", linewidth=1, zorder=0)
+        xlabel = f"{xlabel} (dashed line: {reference_label}, {reference:.3f})"
+    bars = ax.barh(scores.index, scores, color=_bar_colors(scores.index, highlight, ()))
+    ax.bar_label(bars, labels=[f"{score:.3f}" for score in scores], padding=3)
+    ax.invert_yaxis()
+    ax.set_xlim(0, scores.max() * RATE_LABEL_ROOM)
+    _drop_x_axis(ax)
+    ax.set_xlabel(xlabel)
+    ax.set_title(title, loc="left")
+    return ax
+
+
+def plot_calibration_before_after(
+    before: pd.DataFrame, after: pd.DataFrame, title: str, ax: Axes | None = None
+) -> Axes:
+    """Draw two calibration curves: before recalibration in gray, after in the accent color.
+
+    Args:
+        before: A table from evaluate.calibration_table, for the uncalibrated model.
+        after: The same table for the calibrated model.
+        title: The chart title, which states the takeaway.
+        ax: Axes to draw on; by default a new figure.
+
+    Returns:
+        The chart's axes.
+    """
+    ax = _new_curve_axes(ax)
+    tables = pd.concat([before, after])
+    top = max(tables["mean_predicted"].max(), tables["observed_rate"].max())
+    ax.plot([0, top], [0, top], color=CONTEXT_COLOR, linestyle="--", label="Perfect calibration")
+    for table, color, label in [
+        (before, COMPARISON_COLOR, "Before calibration"),
+        (after, ACCENT_COLOR, "After isotonic calibration"),
+    ]:
+        ax.plot(
+            table["mean_predicted"], table["observed_rate"], color=color, marker="o", label=label
+        )
+    ax.set_xlabel("Predicted chance of denial (one dot per tenth of applications)")
+    ax.set_ylabel("Share actually denied")
+    ax.xaxis.set_major_formatter("{x:.0%}")
+    ax.yaxis.set_major_formatter("{x:.0%}")
+    ax.legend(frameon=False, loc="upper left")
     ax.set_title(title, loc="left")
     return ax

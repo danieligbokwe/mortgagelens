@@ -1,4 +1,5 @@
-"""Tests for mortgagelens.plots: each chart draws one labeled bar per group or step.
+"""Tests for mortgagelens.plots: each chart draws one labeled bar per group or step, or one
+curve per model.
 
 Charts are drawn on matplotlib's Agg backend, which renders without a screen. The tables come
 from the real-row fixture (see tests/conftest.py).
@@ -8,7 +9,7 @@ import matplotlib.pyplot as plt
 import pytest
 from matplotlib.colors import to_hex
 
-from mortgagelens import clean, config, eda, plots
+from mortgagelens import clean, config, eda, evaluate, features, plots, train
 
 
 @pytest.fixture(autouse=True)
@@ -76,3 +77,42 @@ def test_plot_denial_rates_draws_on_given_axes(lar_clean):
     assert len(plt.get_fignums()) == 1
     assert len(left_ax.containers[0]) == len(purpose_rates)
     assert len(right_ax.containers[0]) == len(type_rates)
+
+
+def test_plot_score_bars_puts_the_largest_score_on_top_with_the_reference_line(lar_clean):
+    rates = eda.denial_rate_by(lar_clean, lar_clean["loan_type"], config.LOAN_TYPE_LABELS)
+    scores = rates["denial_rate"]
+    overall = lar_clean["denied"].mean()
+
+    ax = plots.plot_score_bars(
+        scores, "Title", "Denial rate", highlight=("FHA",), reference=overall, reference_label="all"
+    )
+
+    largest_first = scores.sort_values(ascending=False)
+    assert [label.get_text() for label in ax.get_yticklabels()] == largest_first.index.tolist()
+    assert [text.get_text() for text in ax.texts] == [f"{rate:.3f}" for rate in largest_first]
+    bar_colors = [to_hex(bar.get_facecolor()) for bar in ax.containers[0]]
+    colors = dict(zip(largest_first.index, bar_colors, strict=True))
+    assert colors["FHA"] == plots.ACCENT_COLOR
+    assert colors["Conventional"] == plots.CONTEXT_COLOR
+    assert ax.lines[0].get_xdata()[0] == overall
+    assert f"all, {overall:.3f}" in ax.get_xlabel()
+
+
+def test_plot_calibration_before_after_draws_both_curves_and_the_diagonal(lar_clean):
+    X, y = features.split_features_target(lar_clean)
+    tables = [
+        evaluate.calibration_table(
+            y, train.build_logit_pipeline(weight).fit(X, y).predict_proba(X)[:, 1]
+        )
+        for weight in [None, "balanced"]
+    ]
+
+    ax = plots.plot_calibration_before_after(*tables, "Title")
+
+    diagonal, before_line, after_line = ax.lines
+    assert to_hex(before_line.get_color()) == plots.COMPARISON_COLOR
+    assert to_hex(after_line.get_color()) == plots.ACCENT_COLOR
+    assert list(after_line.get_xdata()) == tables[1]["mean_predicted"].tolist()
+    top = max(table[["mean_predicted", "observed_rate"]].to_numpy().max() for table in tables)
+    assert diagonal.get_xdata()[-1] == top

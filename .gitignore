@@ -2,11 +2,11 @@
 data/
 *.parquet
 
-# Local reference files stay outside the repo
-RESOURCES/
-
-# Trained models: rebuilt by `uv run mortgagelens train`
-models/
+# Trained models: rebuilt by `uv run mortgagelens train`. The final model and its metadata are
+# committed, so the app can be deployed from the repo without retraining.
+models/*
+!models/final_model.joblib
+!models/final_model_metadata.json
 
 # Secrets and local settings
 .env

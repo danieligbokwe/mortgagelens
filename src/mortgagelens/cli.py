@@ -10,7 +10,9 @@ Commands:
           after each cleaning step.
     train Train the baseline logistic regression on the cleaned table, score it on the
           validation and test years, and save the model, metrics, odds ratios and charts
-          (see mortgagelens.train).
+          (see mortgagelens.train). Then compare and tune the candidate models, calibrate
+          and test the winner, and save it with its reports (see mortgagelens.compare).
+          --quick runs every search with a few settings only.
 
 Reads:  command-line arguments; defaults from mortgagelens.config.
 Writes: for `data`: data/raw/lar_{state}_{year}.csv, data/raw/filers_{year}.json,
@@ -19,8 +21,9 @@ Writes: for `data`: data/raw/lar_{state}_{year}.csv, data/raw/filers_{year}.json
         (see mortgagelens.load);
         data/interim/lar_staged.parquet and data/processed/lar.parquet
         (see mortgagelens.clean).
-        for `train`: models/baseline_logit.joblib, reports/metrics.json,
-        reports/baseline_odds_ratios.csv and reports/figures/*.png.
+        for `train`: models/baseline_logit.joblib, models/final_model.joblib,
+        models/final_model_metadata.json, reports/metrics.json, reports/*.csv and
+        reports/figures/*.png.
 """
 
 import argparse
@@ -150,9 +153,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=",".join(str(year) for year in config.YEARS),
         help="Comma-separated activity years (default: %(default)s).",
     )
-    subparsers.add_parser(
+    train_parser = subparsers.add_parser(
         "train",
-        help="Train and evaluate the baseline model on data/processed/lar.parquet.",
+        help="Train the baseline, compare and tune the candidate models, and test the winner.",
+    )
+    train_parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="Try only a few settings in each search, for a fast check of the whole run.",
     )
     return parser
 
@@ -166,8 +174,17 @@ def main() -> None:
     if args.command == "data":
         run_data(args.states, args.years)
     elif args.command == "train":
-        # Imported here because train needs matplotlib, a dev dependency, which the data
-        # step does not
-        from mortgagelens import train
+        # Imported here because training needs matplotlib, optuna and imbalanced-learn, dev
+        # dependencies the data step does not need
+        from mortgagelens import candidates, compare, train
 
-        train.run_baseline()
+        minutes = (
+            config.QUICK_TRAIN_MINUTES_ESTIMATE if args.quick else config.TRAIN_MINUTES_ESTIMATE
+        )
+        logger.info(
+            "training the baseline, then tuning and comparing %d models; about %d minutes",
+            len(candidates.MODEL_LABELS),
+            minutes,
+        )
+        baseline = train.run_baseline()
+        compare.run_comparison(baseline, quick=args.quick)
