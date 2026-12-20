@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from sklearn.pipeline import Pipeline
 
-from mortgagelens import features, train
+from mortgagelens import features, predict, train
 
 
 @pytest.fixture(scope="module")
@@ -22,7 +22,7 @@ def fitted_pipe(lar_clean: pd.DataFrame) -> Pipeline:
 def test_pipeline_predicts_a_probability_for_every_row(fitted_pipe, lar_clean):
     X, _ = features.split_features_target(lar_clean)
 
-    p_denied = train.predict_denial(fitted_pipe, X)
+    p_denied = predict.predict_denial(fitted_pipe, X)
 
     assert p_denied.shape == (len(lar_clean),)
     assert ((p_denied > 0) & (p_denied < 1)).all()
@@ -34,8 +34,8 @@ def test_float_and_integer_codes_give_the_same_prediction(fitted_pipe, lar_clean
     fha_row = X[X["loan_type"] == 2].head(1)
     as_float = fha_row.astype({"loan_type": "float64", "loan_purpose": "float64"})
 
-    p_integer = train.predict_denial(fitted_pipe, fha_row)
-    p_float = train.predict_denial(fitted_pipe, as_float)
+    p_integer = predict.predict_denial(fitted_pipe, fha_row)
+    p_float = predict.predict_denial(fitted_pipe, as_float)
 
     assert len(fha_row) == 1
     assert p_float == pytest.approx(p_integer)
@@ -46,8 +46,8 @@ def test_balanced_weights_raise_the_average_prediction(lar_clean, fitted_pipe):
     balanced_pipe = train.build_logit_pipeline(class_weight="balanced").fit(X, y)
 
     # Weighting denials up moves every probability toward denial on average
-    unweighted_mean = train.predict_denial(fitted_pipe, X).mean()
-    assert train.predict_denial(balanced_pipe, X).mean() > unweighted_mean
+    unweighted_mean = predict.predict_denial(fitted_pipe, X).mean()
+    assert predict.predict_denial(balanced_pipe, X).mean() > unweighted_mean
 
 
 def test_odds_ratio_table_labels_every_coefficient(fitted_pipe):

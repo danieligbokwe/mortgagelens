@@ -152,3 +152,8 @@ def test_check_categories_fails_on_an_unknown_dti_band(X_and_y):
     features.check_categories(preprocess_pipeline, X)
     with pytest.raises(ValueError, match="debt_to_income_ratio"):
         features.check_categories(preprocess_pipeline, unknown_band)
+
+
+def test_every_input_has_a_label_in_words():
+    assert set(features.FEATURE_LABELS) == set(features.FEATURE_COLUMNS)
+    assert set(features.CATEGORY_FEATURE_LABELS) == set(features.CAT_ATTRIBS)

@@ -1,7 +1,7 @@
 """Summary tables for exploring the cleaned LAR table: denial rates by group and lender names.
 
-The helpers are small functions for work that repeats
-(its print_scores and evaluate), and use pandas groupby as in the pandas docs.
+The helpers put work that repeats into small functions and use pandas groupby as in the
+pandas docs.
 
 Reads:  a cleaned LAR table, e.g. data/processed/lar.parquet, passed in by the caller.
 Writes: nothing; every function returns a new table.

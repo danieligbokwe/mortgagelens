@@ -48,9 +48,9 @@ steps change, for the data cleaning notebook. The steps, in order:
 Every step returns a new table and leaves its input unchanged. Type conversions are strict,
 like staging: a value outside its expected codes or categories raises an error.
 
-This uses basic pandas. to_numeric, the
-nullable Int32 type, ordered categories and merge follow the pandas docs. Each step is tested
-in tests/test_clean.py against real rows.
+This uses basic pandas: to_numeric, the nullable Int32 type, the category type for codes,
+ordered categories and merge follow the pandas docs. Each step is tested in tests/test_clean.py
+against real rows.
 
 Reads:  the raw LAR table (every column text), e.g. from mortgagelens.load.read_interim_lar;
         the lender list, from mortgagelens.load.read_interim_filers.
@@ -277,8 +277,9 @@ def replace_placeholder_codes(lar: pd.DataFrame) -> pd.DataFrame:
     'NA' (not applicable) and 'Exempt' become missing in config.PLACEHOLDER_COLUMNS. 1111
     (Exempt, in code columns) becomes missing only in config.EXEMPT_CODE_COLUMNS, because in
     amount columns such as income 1111 is a real value. 8888 (not applicable) and 9999 (no
-    co-applicant) become missing in the age columns.  Using pandas' own missing value instead of several codes keeps later steps
-    simple, since pandas and scikit-learn imputers both recognize it. The census tract and
+    co-applicant) become missing in the age columns. Using pandas' own missing value instead of
+    several codes keeps later steps simple, since pandas and scikit-learn imputers both
+    recognize it. The census tract and
     county codes are handled by blank_census_gaps.
 
     Args:
@@ -435,7 +436,7 @@ def add_denied_target(lar: pd.DataFrame) -> pd.DataFrame:
     """Add the outcome to model: denied is 1 for a denied application, 0 for an approved one.
 
     Denial is the rarer outcome, so it is the positive class (the outcome the model is built
-    to flag),; the chance of approval is 1 minus the chance of denial.
+    to flag); the chance of approval is 1 minus the chance of denial.
 
     Args:
         lar: A LAR table after keep_decided_applications.

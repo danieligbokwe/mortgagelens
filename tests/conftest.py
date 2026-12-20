@@ -44,3 +44,10 @@ def filers_2025_excerpt() -> pd.DataFrame:
 def lar_clean(lar_staged: pd.DataFrame, filers_2025_excerpt: pd.DataFrame) -> pd.DataFrame:
     """The whole cleaning run on the staged fixture."""
     return clean.build_clean_lar(lar_staged, filers_2025_excerpt)
+
+
+@pytest.fixture(scope="module")
+def lar_halves(lar_clean: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The cleaned fixture split into alternate rows, standing in for a training and a
+    validation year in tests of the comparison steps. Each half holds about 11 denials."""
+    return lar_clean.iloc[::2], lar_clean.iloc[1::2]

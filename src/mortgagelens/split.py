@@ -1,8 +1,9 @@
-"""Split the cleaned table into training and test rows: by year, or at random.
+"""Split the cleaned table into training and test rows (by year or at random), or sample it.
 
 The headline evaluation splits by year, so the model is always scored on a later year than it
-learned from, as it will be in the app. The random split, stratified on the outcome, is the usual comparison: it mixes the years, so it shows how much easier a test
-set is when it comes from the same years as the training rows.
+learned from, as it will be in the app. The random split, stratified on the outcome, is the
+usual comparison: it mixes the years, so it shows how much easier a test set is when it comes
+from the same years as the training rows.
 
 Reads:  the cleaned LAR table, passed in by the caller.
 Writes: nothing.
@@ -54,3 +55,21 @@ def random_split(lar: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         stratify=lar[config.TARGET],
     )
     return train, test
+
+
+def stratified_sample(lar: pd.DataFrame, n_rows: int) -> pd.DataFrame:
+    """Draw about n_rows rows, keeping the denial rate, or return every row if there are fewer.
+
+    Args:
+        lar: Cleaned rows, with denied.
+        n_rows: The sample size.
+
+    Returns:
+        The sample.
+    """
+    if len(lar) <= n_rows:
+        return lar
+    share = n_rows / len(lar)
+    return lar.groupby(config.TARGET, group_keys=False).sample(
+        frac=share, random_state=config.RANDOM_STATE
+    )

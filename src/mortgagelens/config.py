@@ -23,9 +23,9 @@ LAR_STAGED_PATH = INTERIM_DIR / "lar_staged.parquet"
 # Processed: the cleaned table used for analysis and modeling (mortgagelens.clean)
 PROCESSED_DIR = DATA_DIR / "processed"
 LAR_PROCESSED_PATH = PROCESSED_DIR / "lar.parquet"
-# Model artifacts: the fitted pipeline is rebuilt by `mortgagelens train` and stays out of git;
-# the reports (metrics, odds ratios, figures) are small and committed, so every number the
-# notebooks and README quote can be checked against a file
+# Model artifacts, rebuilt by `mortgagelens train`. The reports (metrics, odds ratios,
+# figures) are small and committed, so every number the notebooks and README quote can be
+# checked against a file
 MODELS_DIR = REPO_ROOT / "models"
 BASELINE_MODEL_PATH = MODELS_DIR / "baseline_logit.joblib"
 REPORTS_DIR = REPO_ROOT / "reports"
@@ -34,6 +34,18 @@ METRICS_PATH = REPORTS_DIR / "metrics.json"
 ODDS_RATIOS_PATH = REPORTS_DIR / "baseline_odds_ratios.csv"
 CALIBRATION_FIGURE_PATH = FIGURES_DIR / "baseline_calibration.png"
 PR_CURVE_FIGURE_PATH = FIGURES_DIR / "baseline_pr_curve.png"
+# Model comparison (mortgagelens.compare). The final model and its metadata are committed so
+# the app can be deployed without retraining; the baseline model is not.
+FINAL_MODEL_PATH = MODELS_DIR / "final_model.joblib"
+FINAL_METADATA_PATH = MODELS_DIR / "final_model_metadata.json"
+MODEL_COMPARISON_PATH = REPORTS_DIR / "model_comparison.csv"
+OPTUNA_STUDY_PATH = REPORTS_DIR / "optuna_histgb.csv"
+SEARCH_RESULTS_PATH = REPORTS_DIR / "search_results.csv"
+TREE_RULES_PATH = REPORTS_DIR / "tree_rules.csv"
+PERMUTATION_IMPORTANCE_PATH = REPORTS_DIR / "permutation_importance.csv"
+COMPARISON_FIGURE_PATH = FIGURES_DIR / "model_comparison.png"
+FINAL_CALIBRATION_FIGURE_PATH = FIGURES_DIR / "final_calibration.png"
+IMPORTANCE_FIGURE_PATH = FIGURES_DIR / "permutation_importance.png"
 # Parquet compression. The default, snappy, is built for speed and shrinks files only
 # moderately; zstd takes a little longer to write but packs repetitive text (the same codes
 # and labels on every row) much tighter, and still reads back quickly.
@@ -75,7 +87,7 @@ FIRST_RETRY_WAIT_SECONDS = 5.0
 # moves a total by at least $5,000.
 LOAN_AMOUNT_SUM_TOLERANCE_DOLLARS = 0.5
 
-# Seeds: random_state=42 for samplers and models
+# Seeds, fixed so reruns give the same results: random_state=42 for samplers and models
 RANDOM_STATE = 42
 # random_state=0 for splits
 SPLIT_RANDOM_STATE = 0
@@ -99,7 +111,7 @@ FALSE_DENIAL_COST = 1
 THRESHOLD_GRID_POINTS = 101
 
 # Evaluation: test rows are resampled this many times for the bootstrap confidence intervals.
-# 200 resamples steady the 2.5th and 97.5th percentiles and takes about half a minute
+# 200 resamples steady the 2.5th and 97.5th percentiles and take about half a minute
 # on one year of MA test rows.
 BOOTSTRAP_RESAMPLES = 200
 CONFIDENCE_LEVEL = 0.95
@@ -108,6 +120,65 @@ CALIBRATION_BINS = 10
 # Logistic regression stops after this many solver steps; the default 100 can stop before
 # the fit settles on about 145,000 rows with 43 columns
 LOGIT_MAX_ITER = 5000
+
+# Model comparison budgets: each setting is tried by fitting on 2023 and scoring 2024. With the
+# memory limits below, an Optuna trial takes about 30 seconds and a decision tree about 5 on a
+# 12-core laptop (timed 2026-12-20), so 25 trials take about 12 minutes of the full run.
+# --quick shrinks every search for a smoke test.
+OPTUNA_TRIALS = 25
+TREE_ALPHA_CANDIDATES = 15
+FOREST_CANDIDATES = 6
+QUICK_OPTUNA_TRIALS = 4
+QUICK_TREE_ALPHA_CANDIDATES = 3
+QUICK_FOREST_CANDIDATES = 2
+# Measured: the full run took 30.5 minutes on 2026-12-20 (baseline 1.8, comparison 28.7)
+TRAIN_MINUTES_ESTIMATE = 30
+# Measured: --quick took 9.4 minutes on 2026-12-19, when boosting stopped at 300 trees
+QUICK_TRAIN_MINUTES_ESTIMATE = 10
+# At most two fits or tree builders run at once: each parallel worker holds its own copy of
+# the training rows, and the run must fit in a laptop's spare memory next to other programs
+N_JOBS = 2
+FOREST_TREES = 100
+# The linear SVM learns from a stratified sample of the training year, which keeps the run
+# short: with Platt scaling it is fit once per calibration fold for every C tried
+SVM_SAMPLE_ROWS = 20_000
+# The gradient boosting settings Optuna chooses from, as (low, high, log scale), on a log scale
+# where a setting spans decades
+HGB_SEARCH_SPACE = {
+    "learning_rate": (0.02, 0.3, True),
+    "max_leaf_nodes": (8, 128, True),
+    "min_samples_leaf": (20, 400, True),
+    "l2_regularization": (1e-3, 10.0, True),
+    "max_features": (0.5, 1.0, False),
+}
+# HistGradientBoosting settings Optuna does not tune: up to 1,000 trees, stopping once 20 in a
+# row fail to improve the loss on a 10% slice held out of the training rows. The cap is set
+# well above where early stopping ends a slow-learning fit, so the stopping rule decides.
+HGB_MAX_ITER = 1000
+HGB_NO_CHANGE_ROUNDS = 20
+HGB_VALIDATION_FRACTION = 0.1
+# The forest's smallest leaf: leaves of at least 20 rows keep each forest small enough to fit
+# in memory. The random search draws leaf sizes from this (low, high) range, both included.
+FOREST_MIN_SAMPLES_LEAF = 20
+FOREST_SEARCH_SPACE = {"forest__min_samples_leaf": (FOREST_MIN_SAMPLES_LEAF, 200)}
+# The tree's candidate penalties come from this band of its pruning path: below the median
+# the tree keeps thousands of leaves and overfits, and the top half-percent prunes it to a stump
+ALPHA_PATH_QUANTILES = (0.5, 0.995)
+SVM_C_CANDIDATES = (0.01, 0.1, 1.0)
+# Stay with the simpler choice unless a challenger wins clearly on the validation year: an
+# imbalance strategy replaces none only if it raises PR-AUC by at least this much, so a gain
+# within the noise between near-identical settings doesn't add a step to the saved model
+MIN_PR_AUC_GAIN = 0.005
+# Folds for the calibration fits (CalibratedClassifierCV), stratified and shuffled.
+# Three folds keep three fitted models in the saved file instead of five, and each isotonic map
+# still learns from a third of the training rows (about 48,000 in the final fit).
+CALIBRATION_FOLDS = 3
+# Permutation importance shuffles each input this many times and averages the drop in PR-AUC,
+# on a stratified sample of the test year, which keeps its many predictions light
+PERMUTATION_REPEATS = 5
+PERMUTATION_SAMPLE_ROWS = 20_000
+# Rules from the pruned tree listed in the report
+TREE_RULES_SHOWN = 5
 
 # Test fixture: real rows sampled from one download by scripts/make_sample_fixture.py.
 # Every action_taken code gets a floor of rows so tests see rare outcomes such as code 7.
@@ -523,6 +594,8 @@ CURRENT_MSA_MD_BY_COUNTY = {"25015": "11200", "25011": "99999"}
 # loan-to-value ratio above 1,000% would mean loans of more than ten times the home's value.
 INCOME_IMPOSSIBLE_AT_OR_BELOW_THOUSANDS = 0
 LOAN_TO_VALUE_IMPOSSIBLE_ABOVE_PERCENT = 1000
+# The longest loan term the app accepts, 50 years; the longest in MA 2023 to 2025 is 492 months
+LOAN_TERM_MAX_MONTHS = 600
 
 # Labels: HMDA codes in words, for tables, charts and the app. The wording is shortened from
 # the HMDA public LAR data field definitions

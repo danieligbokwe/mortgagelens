@@ -1,13 +1,13 @@
 """Score predicted denial probabilities: ranking, calibration, cost and confidence intervals.
 
-Denial is the positive class, about one application in eight. The scores are
-PR-AUC and ROC-AUC for ranking, read against the denial rate a random guess scores;
-the Brier score, the mean prediction against the actual denial rate (calibration-in-the-large)
-and a calibration table, because the app shows the probability itself; and balanced accuracy,
-precision, recall and a cost per applicant at one threshold. The lowest-cost threshold is found
-on a grid. Confidence intervals are a bootstrap (Efron and Tibshirani 1993) on the
-test rows only: the model stays fixed, so an interval shows how much a score depends on which
-applications landed in the test set. The calibration table uses scikit-learn's
+Denial is the positive class, about one application in eight. The scores are PR-AUC and ROC-AUC
+for ranking, read against the denial rate a random guess scores; the Brier score, the mean
+prediction against the actual denial rate (calibration-in-the-large) and a calibration table,
+because the app shows the probability itself; and balanced accuracy, precision, recall and a
+cost per applicant at one threshold. The lowest-cost threshold is found on a grid. Confidence
+intervals come from the bootstrap (Efron and Tibshirani, 1993) on the test rows only: the model
+stays fixed, so an interval shows how much a score depends on which applications landed in the
+test set. The calibration table uses scikit-learn's
 calibration_curve (https://scikit-learn.org/stable/modules/generated/sklearn.calibration.calibration_curve.html).
 
 Reads:  outcomes (0/1) and predicted probabilities, passed in by the caller.
@@ -116,12 +116,23 @@ def cost_by_threshold(y_true: np.ndarray, p_denied: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame({"threshold": thresholds, "cost": costs})
 
 
+def break_even_threshold() -> float:
+    """The probability of denial at which both calls cost the same on average.
+
+    FALSE_DENIAL_COST / (FALSE_DENIAL_COST + FALSE_APPROVAL_COST) = 1 / (1 + 3) = 0.25: above
+    it, calling an application "likely denied" costs less than "likely approved".
+
+    Returns:
+        The break-even probability of denial, from the two costs in config.
+    """
+    return config.FALSE_DENIAL_COST / (config.FALSE_DENIAL_COST + config.FALSE_APPROVAL_COST)
+
+
 def lowest_cost_threshold(y_true: np.ndarray, p_denied: np.ndarray) -> float:
     """The threshold on the grid with the lowest cost per applicant.
 
-    For calibrated probabilities the break-even point is
-    FALSE_DENIAL_COST / (FALSE_DENIAL_COST + FALSE_APPROVAL_COST) = 1 / (1 + 3) = 0.25,
-    so the search is a check on calibration as much as a choice.
+    For calibrated probabilities the lowest cost falls at break_even_threshold(), 0.25, so
+    the search is a check on calibration as much as a choice.
 
     Args:
         y_true: Outcomes, 1 denied and 0 approved.
@@ -170,7 +181,7 @@ def bootstrap_intervals(
     """Bootstrap confidence intervals for the scores in classification_metrics.
 
     Each resample draws as many test rows as there are, with replacement; resample b uses
-    random_state=config.RANDOM_STATE + b.
+    random_state=config.RANDOM_STATE + b, so reruns give the same intervals.
 
     Args:
         y_true: Outcomes, 1 denied and 0 approved.

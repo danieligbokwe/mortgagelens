@@ -4,7 +4,8 @@ then 9 more real rows, one for each rare case the cleaning tests need.
 Every action_taken code (the application's outcome) gets at least 10 rows, so tests see rare
 outcomes such as code 7 (preapproval denied, 238 of 247,149 rows); the remaining rows are split
 in proportion to each code's share. Rows are copied unchanged, with all 99 columns and the
-header. The random seed is fixed (config.RANDOM_STATE = 42), so rerunning gives the same file. Sizes and paths come from config.py.
+header. The random seed is fixed (config.RANDOM_STATE = 42), so rerunning gives the same file.
+Sizes and paths come from config.py.
 
 The 9 extra rows cover cases a 500-row sample rarely holds once the cleaning filters have run
 (see edge_case_checks). For each case the script takes the first row, by action code and then

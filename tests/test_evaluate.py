@@ -87,3 +87,9 @@ def test_calibration_table_has_one_row_per_filled_bin():
     assert list(calibration.columns) == ["mean_predicted", "observed_rate"]
     assert len(calibration) <= config.CALIBRATION_BINS
     assert calibration["mean_predicted"].is_monotonic_increasing
+
+
+def test_break_even_threshold_follows_the_two_costs():
+    expected = config.FALSE_DENIAL_COST / (config.FALSE_DENIAL_COST + config.FALSE_APPROVAL_COST)
+
+    assert evaluate.break_even_threshold() == expected == 0.25

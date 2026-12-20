@@ -64,6 +64,50 @@ CAT_REFERENCES = {
 LOAN_TO_INCOME_ATTRIBS = ["loan_amount", "income"]
 INCOME_UNIT_DOLLARS = 1000
 
+# Words for each model input, for tables, charts and the app
+NUMERIC_INPUT_LABELS = {
+    "loan_amount": "Loan amount",
+    "property_value": "Property value",
+    "income": "Income",
+    "loan_to_value_ratio": "Loan-to-value ratio",
+    "loan_term": "Loan term",
+}
+# Each category column's name in words, and each of its codes in words
+CATEGORY_FEATURE_LABELS = {
+    "loan_type": ("Loan type", {str(code): name for code, name in config.LOAN_TYPE_LABELS.items()}),
+    "loan_purpose": (
+        "Loan purpose",
+        {str(code): name for code, name in config.LOAN_PURPOSE_LABELS.items()},
+    ),
+    "occupancy_type": (
+        "Occupancy",
+        {str(code): name for code, name in config.OCCUPANCY_TYPE_LABELS.items()},
+    ),
+    "total_units": (
+        "Units",
+        {
+            units: f"{units} unit" if units == "1" else f"{units} units"
+            for units in config.TOTAL_UNITS_KEPT
+        },
+    ),
+    "derived_msa_md": ("Metro", config.MSA_MD_NAMES),
+    "debt_to_income_ratio": ("DTI", config.DEBT_TO_INCOME_DISPLAY_LABELS),
+}
+FEATURE_LABELS = {
+    **NUMERIC_INPUT_LABELS,
+    **{column: label for column, (label, _) in CATEGORY_FEATURE_LABELS.items()},
+}
+LOAN_TO_INCOME_LABEL = "Loan-to-income ratio"
+# Words for the preprocessed numeric columns, as named by get_feature_names_out
+NUMERIC_FEATURE_LABELS = {
+    "log__loan_amount": "Loan amount (log)",
+    "log__property_value": "Property value (log)",
+    "log__income": "Income (log)",
+    "loan_to_income__loan_to_income_ratio": f"{LOAN_TO_INCOME_LABEL} (log)",
+    "num__loan_to_value_ratio": "Loan-to-value ratio",
+    "num__loan_term": "Loan term",
+}
+
 POST_DECISION_COLUMNS = [
     "action_taken",
     config.TARGET,

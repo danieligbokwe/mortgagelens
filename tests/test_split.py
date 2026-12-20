@@ -1,5 +1,5 @@
 """Tests for mortgagelens.split: the time split never trains on a later year, and the random
-split keeps the denial rate on both sides.
+split and the stratified sample keep the denial rate.
 
 The tests use the cleaned fixture (151 real MA 2025 rows). For the time split, its rows are
 relabeled with three years in turn, as test_clean does for the metro recode, since only
@@ -51,3 +51,17 @@ def test_random_split_is_repeatable(lar_clean):
     _, second_test = split.random_split(lar_clean)
 
     assert first_test.index.equals(second_test.index)
+
+
+def test_stratified_sample_keeps_the_denial_rate(lar_clean):
+    sample = split.stratified_sample(lar_clean, n_rows=75)
+
+    assert abs(len(sample) - 75) <= 1
+    expected_rate = lar_clean[config.TARGET].mean()
+    assert abs(sample[config.TARGET].mean() - expected_rate) < 0.01
+
+
+def test_stratified_sample_returns_every_row_of_a_small_table(lar_clean):
+    sample = split.stratified_sample(lar_clean, n_rows=10_000)
+
+    pd.testing.assert_frame_equal(sample, lar_clean)

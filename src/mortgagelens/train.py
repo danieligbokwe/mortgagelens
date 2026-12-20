@@ -1,7 +1,8 @@
 """Train and evaluate the baseline model: logistic regression on the application's own details.
 
-The steps (logistic regression in a pipeline with coefficients as odds ratios, a
-cost-based threshold, bootstrap intervals and class weights):
+The baseline is logistic regression in a pipeline, read through its coefficients as odds
+ratios, with a cost-based threshold, bootstrap intervals and a check of class weights for the
+imbalanced outcome:
 1. Fit two versions on 2023, one unweighted and one with class_weight="balanced", which
    weighs each denial about seven times as much as an approval, so both outcomes carry the
    same total weight. Score both on 2024 and keep the one with the higher PR-AUC.
@@ -10,6 +11,8 @@ cost-based threshold, bootstrap intervals and class weights):
 3. Refit the kept version on 2023 and 2024 and score 2025 once, at that threshold, with
    bootstrap intervals, on all rows and on the rows with no missing feature.
 4. For comparison, fit and score the same model on a random 75/25 split of all three years.
+The test-year and random-split scoring take any pipeline, so mortgagelens.compare scores its
+final model the same way.
 LogisticRegression keeps its default L2 penalty (C=1), so the odds ratios are slightly shrunk
 toward 1; with about 145,000 training rows the shrinkage is small.
 
@@ -21,7 +24,6 @@ Writes: models/baseline_logit.joblib (the fitted pipeline), reports/metrics.json
 
 import json
 import logging
-import warnings
 
 import joblib
 import matplotlib.pyplot as plt
@@ -32,36 +34,13 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score
 from sklearn.pipeline import Pipeline
 
-from mortgagelens import config, evaluate, features, plots, split
+from mortgagelens import config, evaluate, features, plots, predict, split
 
 logger = logging.getLogger(__name__)
 
 # class_weight for each version of the model compared on the validation year
 CLASS_WEIGHT_VARIANTS = {"unweighted": None, "balanced": "balanced"}
 DEFAULT_THRESHOLD = 0.5
-
-# Words for the feature names in the odds ratio table
-NUMERIC_FEATURE_LABELS = {
-    "log__loan_amount": "Loan amount (log)",
-    "log__property_value": "Property value (log)",
-    "log__income": "Income (log)",
-    "num__loan_to_value_ratio": "Loan-to-value ratio",
-    "num__loan_term": "Loan term",
-}
-CATEGORY_FEATURE_LABELS = {
-    "loan_type": ("Loan type", {str(code): name for code, name in config.LOAN_TYPE_LABELS.items()}),
-    "loan_purpose": (
-        "Loan purpose",
-        {str(code): name for code, name in config.LOAN_PURPOSE_LABELS.items()},
-    ),
-    "occupancy_type": (
-        "Occupancy",
-        {str(code): name for code, name in config.OCCUPANCY_TYPE_LABELS.items()},
-    ),
-    "total_units": ("Units", {units: f"{units} units" for units in config.TOTAL_UNITS_KEPT}),
-    "derived_msa_md": ("Metro", config.MSA_MD_NAMES),
-    "debt_to_income_ratio": ("DTI", config.DEBT_TO_INCOME_DISPLAY_LABELS),
-}
 
 
 def build_logit_pipeline(class_weight: str | None) -> Pipeline:
@@ -81,58 +60,23 @@ def build_logit_pipeline(class_weight: str | None) -> Pipeline:
     return Pipeline([("preprocess", features.build_preprocess_pipeline()), ("logit", logit)])
 
 
-def predict_denial(pipe: Pipeline, X: pd.DataFrame) -> np.ndarray:
-    """Predict each application's chance of denial, failing on a category the model never saw.
-
-    Args:
-        pipe: A fitted pipeline from build_logit_pipeline.
-        X: Feature columns.
-
-    Returns:
-        The probability of denial for each row.
-
-    Raises:
-        ValueError: If a code or band is outside the categories the model was fit on.
-    """
-    features.check_categories(pipe.named_steps["preprocess"], X)
-    return pipe.predict_proba(X)[:, 1]
-
-
-def predict_for_evaluation(pipe: Pipeline, X: pd.DataFrame) -> np.ndarray:
-    """Predict a later year's applications, letting unseen categories take the reference group.
-
-    Args:
-        pipe: A fitted pipeline from build_logit_pipeline.
-        X: Feature columns from a year after the training years.
-
-    Returns:
-        The probability of denial for each row.
-    """
-    # A later year can bring a code the training years never had: loan_purpose 5 (not
-    # applicable) appears only in 2025. Scoring it with the reference group's effect is the
-    # intended behavior here, so the encoder's warning is silenced for this call only
-    with warnings.catch_warnings():
-        warnings.filterwarnings("ignore", message="Found unknown categories")
-        return pipe.predict_proba(X)[:, 1]
-
-
 def fit_and_predict(
-    lar_train: pd.DataFrame, lar_test: pd.DataFrame, class_weight: str | None
+    pipe: Pipeline, lar_train: pd.DataFrame, lar_test: pd.DataFrame
 ) -> tuple[Pipeline, np.ndarray, np.ndarray]:
     """Fit the pipeline on the training rows and predict the test rows.
 
     Args:
+        pipe: An unfitted pipeline that takes features.FEATURE_COLUMNS.
         lar_train: Cleaned rows to learn from.
         lar_test: Cleaned rows to score.
-        class_weight: None or "balanced".
 
     Returns:
         The fitted pipeline, the test outcomes and the test predictions.
     """
     X_train, y_train = features.split_features_target(lar_train)
     X_test, y_test = features.split_features_target(lar_test)
-    pipe = build_logit_pipeline(class_weight).fit(X_train, y_train)
-    return pipe, y_test.to_numpy(), predict_for_evaluation(pipe, X_test)
+    pipe.fit(X_train, y_train)
+    return pipe, y_test.to_numpy(), predict.predict_for_evaluation(pipe, X_test)
 
 
 def compare_class_weights(lar: pd.DataFrame) -> dict[str, dict[str, float]]:
@@ -150,7 +94,9 @@ def compare_class_weights(lar: pd.DataFrame) -> dict[str, dict[str, float]]:
     lar_train, lar_validation = split.split_by_year(lar, config.TRAIN_YEARS, config.VALIDATION_YEAR)
     validation = {}
     for variant, class_weight in CLASS_WEIGHT_VARIANTS.items():
-        _, y_validation, p_validation = fit_and_predict(lar_train, lar_validation, class_weight)
+        _, y_validation, p_validation = fit_and_predict(
+            build_logit_pipeline(class_weight), lar_train, lar_validation
+        )
         threshold = evaluate.lowest_cost_threshold(y_validation, p_validation)
         validation[variant] = evaluate.classification_metrics(y_validation, p_validation, threshold)
         logger.info("validation %s: %s", variant, validation[variant])
@@ -158,13 +104,13 @@ def compare_class_weights(lar: pd.DataFrame) -> dict[str, dict[str, float]]:
 
 
 def score_test_year(
-    lar: pd.DataFrame, class_weight: str | None, threshold: float
+    lar: pd.DataFrame, pipe: Pipeline, threshold: float
 ) -> tuple[Pipeline, dict, np.ndarray, np.ndarray]:
     """Refit on the final training years and score the test year once.
 
     Args:
         lar: The cleaned LAR table.
-        class_weight: The version kept on the validation year.
+        pipe: An unfitted pipeline, the version kept on the validation year.
         threshold: The lowest-cost threshold found on the validation year.
 
     Returns:
@@ -173,7 +119,7 @@ def score_test_year(
         the test outcomes and predictions, for the charts.
     """
     lar_train, lar_test = split.split_by_year(lar, config.FINAL_TRAIN_YEARS, config.TEST_YEAR)
-    pipe, y_test, p_test = fit_and_predict(lar_train, lar_test, class_weight)
+    pipe, y_test, p_test = fit_and_predict(pipe, lar_train, lar_test)
     X_test, _ = features.split_features_target(lar_test)
     complete = features.complete_rows(X_test).to_numpy()
     test = {
@@ -194,19 +140,19 @@ def score_test_year(
     return pipe, test, y_test, p_test
 
 
-def score_random_split(lar: pd.DataFrame, class_weight: str | None, threshold: float) -> dict:
+def score_random_split(lar: pd.DataFrame, pipe: Pipeline, threshold: float) -> dict:
     """Fit and score the same model on a random 75/25 split of every year.
 
     Args:
         lar: The cleaned LAR table.
-        class_weight: The version kept on the validation year.
+        pipe: An unfitted pipeline, the version kept on the validation year.
         threshold: The lowest-cost threshold found on the validation year.
 
     Returns:
         The test scores of the random split, with the number of training rows.
     """
     lar_train, lar_test = split.random_split(lar)
-    _, y_test, p_test = fit_and_predict(lar_train, lar_test, class_weight)
+    _, y_test, p_test = fit_and_predict(pipe, lar_train, lar_test)
     return {
         "train_rows": int(len(lar_train)),
         **evaluate.classification_metrics(y_test, p_test, threshold),
@@ -223,10 +169,10 @@ def feature_label(feature_name: str) -> str:
     Returns:
         The name in words.
     """
-    if feature_name in NUMERIC_FEATURE_LABELS:
-        return NUMERIC_FEATURE_LABELS[feature_name]
+    if feature_name in features.NUMERIC_FEATURE_LABELS:
+        return features.NUMERIC_FEATURE_LABELS[feature_name]
     column_and_value = feature_name.removeprefix("cat__")
-    for column, (column_label, value_labels) in CATEGORY_FEATURE_LABELS.items():
+    for column, (column_label, value_labels) in features.CATEGORY_FEATURE_LABELS.items():
         if column_and_value.startswith(column + "_"):
             value = column_and_value.removeprefix(column + "_")
             return f"{column_label}: {value_labels.get(value, value)}"
@@ -328,7 +274,7 @@ def run_baseline() -> dict:
     chosen = max(validation, key=lambda variant: validation[variant]["pr_auc"])
     threshold = validation[chosen]["threshold"]
     class_weight = CLASS_WEIGHT_VARIANTS[chosen]
-    pipe, test, y_test, p_test = score_test_year(lar, class_weight, threshold)
+    pipe, test, y_test, p_test = score_test_year(lar, build_logit_pipeline(class_weight), threshold)
     metrics = {
         "model": "logistic regression",
         "features": features.FEATURE_COLUMNS,
@@ -338,11 +284,10 @@ def run_baseline() -> dict:
         "test_year": config.TEST_YEAR,
         "validation": validation,
         "chosen_variant": chosen,
-        "break_even_threshold": config.FALSE_DENIAL_COST
-        / (config.FALSE_DENIAL_COST + config.FALSE_APPROVAL_COST),
+        "break_even_threshold": evaluate.break_even_threshold(),
         "cost_threshold": threshold,
         "test": test,
-        "random_split": score_random_split(lar, class_weight, threshold),
+        "random_split": score_random_split(lar, build_logit_pipeline(class_weight), threshold),
     }
     config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipe, config.BASELINE_MODEL_PATH)
