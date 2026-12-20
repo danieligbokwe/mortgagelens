@@ -29,10 +29,15 @@ requires = ["uv_build>=0.10.5,<0.11"]
 build-backend = "uv_build"
 
 [dependency-groups]
-# Charts, notebooks and tests only (`uv run` installs this group); the data step and API skip it
+# Charts, notebooks, tests and model training (`uv run` installs this group); the data step and
+# the API skip it. Training needs optuna (the gradient boosting search) and imbalanced-learn
+# (the resampling comparison). The saved model never holds optuna, and holds imbalanced-learn
+# only if a resampling strategy wins; its metadata records that (needs_imblearn).
 dev = [
+    "imbalanced-learn>=0.14.2",
     "jupyter>=1.1.1",
     "matplotlib>=3.11.2",
+    "optuna>=5.1.0",
     "pytest",
     "ruff",
 ]
