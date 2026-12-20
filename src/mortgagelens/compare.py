@@ -487,14 +487,19 @@ def final_model_metrics(selection: Selection, final: dict, seconds: float, quick
     }
 
 
+# The files that decide what a training run produces
+CODE_PATHS = ("src", "scripts", "pyproject.toml", "uv.lock")
+
+
 def git_commit() -> str:
     """Record which code trained the model.
 
-    Untracked files are ignored, so new notebooks or reports don't mark the code as changed.
+    Only the code is checked (src/, scripts/, pyproject.toml, uv.lock), so the reports this
+    run rewrites, notebooks and the README don't mark it as changed.
 
     Returns:
-        The commit hash, with "-dirty" appended if tracked files have uncommitted changes,
-        or "unknown" outside git.
+        The commit hash, with "-dirty" appended if tracked code files have uncommitted
+        changes, or "unknown" outside git.
     """
 
     def git(*args: str) -> subprocess.CompletedProcess:
@@ -503,7 +508,7 @@ def git_commit() -> str:
     head = git("rev-parse", "HEAD")
     if head.returncode != 0:
         return "unknown"
-    changes = git("status", "--porcelain", "--untracked-files=no")
+    changes = git("status", "--porcelain", "--untracked-files=no", "--", *CODE_PATHS)
     return head.stdout.strip() + ("-dirty" if changes.stdout.strip() else "")
 
 
