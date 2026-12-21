@@ -23,7 +23,7 @@ between groups are not proof of discrimination.
 ```bash
 uv sync                   # creates a Python 3.14 environment with pinned dependencies
 uv run mortgagelens data  # downloads Massachusetts 2023 to 2025 HMDA data and checks it
-uv run mortgagelens train # trains and scores the baseline model
+uv run mortgagelens train # trains the baseline, compares five models and tests the best
 uv run pytest -q          # runs the tests
 ```
 
@@ -41,10 +41,35 @@ is `data/processed/lar.parquet`. None of these files are committed.
 
 `uv run mortgagelens train` fits the baseline model, a logistic regression on what a borrower
 can enter (loan amount, property value, income, loan type and purpose, metro area, debt-to-income
-band and a few more). It is trained on 2023 and 2024 and scored once on 2025, takes about two
-minutes, and writes its scores to `reports/metrics.json`, a table of how much each input goes
+band and a few more). It is trained on 2023 and 2024, scored once on 2025, and takes about two
+minutes. It writes its scores to `reports/metrics.json`, a table of how much each input goes
 with higher or lower odds of denial to `reports/baseline_odds_ratios.csv`, and two charts to
-`reports/figures/`. The fitted model goes to `models/`, which is not committed.
+`reports/figures/`.
+
+The same command then compares five models on the same inputs: the logistic regression, a
+pruned decision tree, a random forest, gradient boosting and a linear support vector machine.
+Each is tuned by fitting on 2023 and scoring 2024. Gradient boosting has the most settings, so
+Optuna searches them: it is a library that picks each next setting to try from how the earlier
+ones scored. Only about one application in eight is denied, so the best model is also tried
+three ways that give denials more say while it learns: weighting them more heavily, dropping
+some approvals (undersampling), or adding synthetic denials (SMOTE). A calibration step, which
+adjusts the predicted chances to match the share actually denied, is tried too. A method is
+kept only if it ranks 2024 denials clearly better than using none, and calibration only if it
+makes the 2024 chances more accurate. None passed in the latest run. Weighting denials helped
+too little to count, and calibration made the chances slightly less accurate. The final model
+is plain gradient boosting, refit on 2023 and 2024 and scored once on 2025.
+
+The whole command takes from about 30 minutes to just over an hour, depending on how much
+memory the computer has free. It writes its tables to `reports/` and three charts to
+`reports/figures/`. The final model is saved to `models/final_model.joblib`, with its settings
+in `models/final_model_metadata.json`; both are committed, so the app runs without retraining.
+`uv run mortgagelens train --quick` tries only a few settings per model and takes about 10
+minutes, for checking that everything runs.
+
+**Result so far:** on 2025 Massachusetts applications, which no modeling choice used, gradient
+boosting puts denied applications nearer the top of its list than the baseline does. PR-AUC, a
+0-to-1 score of that ranking, is 0.624 against 0.527, where a random guess scores 0.118. Its
+predicted chances average 12.7% against 11.8% actually denied.
 
 Other states and years:
 
@@ -59,6 +84,8 @@ uv run mortgagelens data --states MA,NY --years 2024,2025
 - `notebooks/02_eda_denial_rates.ipynb` looks at which application details go with a denial.
 - `notebooks/03_baseline_logit.ipynb` shows how well the baseline model predicts 2025 denials.
   It needs `uv run mortgagelens train` first.
+- `notebooks/04_model_comparison.ipynb` compares the five models, picks the final one and shows
+  which inputs the model relies on most. It also needs `uv run mortgagelens train` first.
 
 `docs/data_dictionary.md` describes every column and code. To re-run a notebook and save its
 outputs, run the commands below. On Windows, `PYTHONUTF8=1` makes Python read and write the
@@ -68,4 +95,5 @@ notebooks as UTF-8.
 PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_data_quality.ipynb
 PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/02_eda_denial_rates.ipynb
 PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/03_baseline_logit.ipynb
+PYTHONUTF8=1 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/04_model_comparison.ipynb
 ```
