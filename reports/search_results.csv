@@ -1,0 +1,25 @@
+params,validation_pr_auc,fit_seconds,model
+{'tree__ccp_alpha': np.float64(6.007208704460429e-05)},0.5464045713552224,2.241244077682495,Pruned decision tree
+{'tree__ccp_alpha': np.float64(4.1345924347635636e-05)},0.5341884566771189,2.2401907444000244,Pruned decision tree
+{'tree__ccp_alpha': np.float64(3.404708219248162e-05)},0.5110188571654071,2.1069250106811523,Pruned decision tree
+{'tree__ccp_alpha': np.float64(0.0005427438890693605)},0.5002590697922509,2.31695556640625,Pruned decision tree
+{'tree__ccp_alpha': np.float64(2.9047683918389327e-05)},0.4755054328275258,2.1346099376678467,Pruned decision tree
+{'tree__ccp_alpha': np.float64(2.695317207746106e-05)},0.4586135686459296,2.1030988693237305,Pruned decision tree
+{'tree__ccp_alpha': np.float64(2.5564692045073528e-05)},0.4371070069375672,2.0955724716186523,Pruned decision tree
+{'tree__ccp_alpha': np.float64(2.4362197665126978e-05)},0.4205850782087936,2.1884238719940186,Pruned decision tree
+{'tree__ccp_alpha': np.float64(2.338770975852189e-05)},0.4025827216754345,2.1559548377990723,Pruned decision tree
+{'tree__ccp_alpha': np.float64(2.195750909477088e-05)},0.37793498434325545,2.127251625061035,Pruned decision tree
+{'tree__ccp_alpha': np.float64(2.1640956248919762e-05)},0.36237467927136024,2.1534252166748047,Pruned decision tree
+{'tree__ccp_alpha': np.float64(1.9925704633195264e-05)},0.34444727802952346,2.1794185638427734,Pruned decision tree
+{'tree__ccp_alpha': np.float64(1.948975813210158e-05)},0.3417833366954186,2.2116403579711914,Pruned decision tree
+{'tree__ccp_alpha': np.float64(1.879495236240408e-05)},0.3272437715219264,3.0715034008026123,Pruned decision tree
+{'tree__ccp_alpha': np.float64(1.7540782318891422e-05)},0.31861094239006804,3.061164617538452,Pruned decision tree
+{'forest__min_samples_leaf': 34},0.5863090390689049,6.048449754714966,Random forest
+{'forest__min_samples_leaf': 91},0.5697627302844336,5.36158561706543,Random forest
+{'forest__min_samples_leaf': 112},0.5682173505653243,5.368858098983765,Random forest
+{'forest__min_samples_leaf': 126},0.5672001080257166,4.952520132064819,Random forest
+{'forest__min_samples_leaf': 122},0.5668189097718153,6.06532096862793,Random forest
+{'forest__min_samples_leaf': 199},0.555860597305293,4.576606512069702,Random forest
+{'svm__estimator__C': 0.1},0.5450862862070784,0.4354557991027832,Linear SVM (20k-row sample)
+{'svm__estimator__C': 1.0},0.5448498907227879,0.4962317943572998,Linear SVM (20k-row sample)
+{'svm__estimator__C': 0.01},0.5442063043197705,0.4240565299987793,Linear SVM (20k-row sample)

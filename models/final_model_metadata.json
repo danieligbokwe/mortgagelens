@@ -1,0 +1,219 @@
+{
+  "model": "Gradient boosting (HistGB)",
+  "imbalance_strategy": "none",
+  "needs_imblearn": false,
+  "calibrated": false,
+  "features": [
+    "loan_amount",
+    "property_value",
+    "income",
+    "loan_to_value_ratio",
+    "loan_term",
+    "loan_type",
+    "loan_purpose",
+    "occupancy_type",
+    "total_units",
+    "derived_msa_md",
+    "debt_to_income_ratio"
+  ],
+  "final_train_years": [
+    2023,
+    2024
+  ],
+  "test_year": 2025,
+  "cost_threshold": 0.25,
+  "mortgagelens_version": "0.1.0",
+  "scikit_learn_version": "1.10.0",
+  "git_commit": "72168c1b6405cc3d39d7bbecab8d2c814bb7e9be",
+  "trained_at": "2026-12-20T23:30:23+00:00",
+  "allowed_categories": {
+    "loan_type": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "loan_purpose": [
+      "1",
+      "2",
+      "31",
+      "32",
+      "4"
+    ],
+    "occupancy_type": [
+      "1",
+      "2",
+      "3"
+    ],
+    "total_units": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "derived_msa_md": [
+      "11200",
+      "12700",
+      "14454",
+      "15764",
+      "38340",
+      "39300",
+      "44140",
+      "49340",
+      "99999"
+    ],
+    "debt_to_income_ratio": [
+      "20%-<30%",
+      "30%-<36%",
+      "36",
+      "37",
+      "38",
+      "39",
+      "40",
+      "41",
+      "42",
+      "43",
+      "44",
+      "45",
+      "46",
+      "47",
+      "48",
+      "49",
+      "50%-60%",
+      "<20%",
+      ">60%"
+    ]
+  },
+  "typical_applicants": {
+    "all": {
+      "loan_amount": 425000.0,
+      "property_value": 585000.0,
+      "income": 137.0,
+      "loan_to_value_ratio": 72.65,
+      "loan_term": 360.0,
+      "loan_type": 1,
+      "loan_purpose": 1,
+      "occupancy_type": 1,
+      "total_units": 1,
+      "derived_msa_md": "15764",
+      "debt_to_income_ratio": "30%-<36%"
+    },
+    "11200": {
+      "loan_amount": 285000.0,
+      "property_value": 405000.0,
+      "income": 107.0,
+      "loan_to_value_ratio": 70.37,
+      "loan_term": 360.0,
+      "loan_type": 1,
+      "loan_purpose": 1,
+      "occupancy_type": 1,
+      "total_units": 1,
+      "derived_msa_md": "11200",
+      "debt_to_income_ratio": "30%-<36%"
+    },
+    "12700": {
+      "loan_amount": 465000.0,
+      "property_value": 665000.0,
+      "income": 168.0,
+      "loan_to_value_ratio": 69.92,
+      "loan_term": 360.0,
+      "loan_type": 1,
+      "loan_purpose": 1,
+      "occupancy_type": 1,
+      "total_units": 1,
+      "derived_msa_md": "12700",
+      "debt_to_income_ratio": "20%-<30%"
+    },
+    "14454": {
+      "loan_amount": 495000.0,
+      "property_value": 665000.0,
+      "income": 153.0,
+      "loan_to_value_ratio": 74.44,
+      "loan_term": 360.0,
+      "loan_type": 1,
+      "loan_purpose": 1,
+      "occupancy_type": 1,
+      "total_units": 1,
+      "derived_msa_md": "14454",
+      "debt_to_income_ratio": "30%-<36%"
+    },
+    "15764": {
+      "loan_amount": 515000.0,
+      "property_value": 705000.0,
+      "income": 160.0,
+      "loan_to_value_ratio": 73.05,
+      "loan_term": 360.0,
+      "loan_type": 1,
+      "loan_purpose": 1,
+      "occupancy_type": 1,
+      "total_units": 1,
+      "derived_msa_md": "15764",
+      "debt_to_income_ratio": "30%-<36%"
+    },
+    "38340": {
+      "loan_amount": 235000.0,
+      "property_value": 305000.0,
+      "income": 95.0,
+      "loan_to_value_ratio": 77.05,
+      "loan_term": 360.0,
+      "loan_type": 1,
+      "loan_purpose": 1,
+      "occupancy_type": 1,
+      "total_units": 1,
+      "derived_msa_md": "38340",
+      "debt_to_income_ratio": "20%-<30%"
+    },
+    "39300": {
+      "loan_amount": 385000.0,
+      "property_value": 485000.0,
+      "income": 113.0,
+      "loan_to_value_ratio": 79.38,
+      "loan_term": 360.0,
+      "loan_type": 1,
+      "loan_purpose": 1,
+      "occupancy_type": 1,
+      "total_units": 1,
+      "derived_msa_md": "39300",
+      "debt_to_income_ratio": "50%-60%"
+    },
+    "44140": {
+      "loan_amount": 265000.0,
+      "property_value": 315000.0,
+      "income": 85.0,
+      "loan_to_value_ratio": 84.13,
+      "loan_term": 360.0,
+      "loan_type": 1,
+      "loan_purpose": 1,
+      "occupancy_type": 1,
+      "total_units": 1,
+      "derived_msa_md": "44140",
+      "debt_to_income_ratio": "50%-60%"
+    },
+    "49340": {
+      "loan_amount": 365000.0,
+      "property_value": 455000.0,
+      "income": 118.0,
+      "loan_to_value_ratio": 80.22,
+      "loan_term": 360.0,
+      "loan_type": 1,
+      "loan_purpose": 1,
+      "occupancy_type": 1,
+      "total_units": 1,
+      "derived_msa_md": "49340",
+      "debt_to_income_ratio": "30%-<36%"
+    },
+    "99999": {
+      "loan_amount": 325000.0,
+      "property_value": 455000.0,
+      "income": 125.0,
+      "loan_to_value_ratio": 71.43,
+      "loan_term": 360.0,
+      "loan_type": 1,
+      "loan_purpose": 1,
+      "occupancy_type": 1,
+      "total_units": 1,
+      "derived_msa_md": "99999",
+      "debt_to_income_ratio": "20%-<30%"
+    }
+  }
+}

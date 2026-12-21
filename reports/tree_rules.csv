@@ -1,0 +1,6 @@
+rule,applications,denied,denial_rate,share_of_denials
+"DTI: Over 60%; Loan type other than VA; Property value at most $2,364,979; Income at most $113k a year",3061,2955,0.9653707938582162,0.15624173848675516
+"DTI: Over 60%; Loan type other than VA; Property value at most $2,364,979; Income over $113k a year",867,757,0.8731257208765859,0.040025379368688205
+"DTI: 50% to 60%; Loan purpose other than Cash-out refinance or Refinance; Loan type other than FHA or VA; Metro other than Barnstable Town, MA; Loan-to-value ratio at most 89.9%; Loan amount over $159,922; Loan-to-income ratio at most 5.7",1144,466,0.40734265734265734,0.024639137101464603
+"DTI: 50% to 60%; Loan purpose: Cash-out refinance; Loan type other than FHA or VA; Metro other than Barnstable Town, MA",592,460,0.777027027027027,0.024321894992862053
+"DTI other than Over 60%, 50% to 60% or 30% to 35%; Loan purpose: Cash-out refinance; Loan-to-value ratio at most 80.0%; Loan type: FHA; Loan-to-income ratio at most 5.1; Loan amount over $229,946",1596,425,0.26629072681704263,0.022471316026013852
