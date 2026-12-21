@@ -185,7 +185,7 @@ def test_metadata_records_whether_the_model_needs_imblearn(tuned, lar_clean):
 
     for strategy, needs_imblearn in [("class weights", False), ("SMOTE", True)]:
         selection = _selection(variants[strategy], strategy)
-        metadata = compare.final_model_metadata(selection, fitted, {})
+        metadata = compare.final_model_metadata(selection, fitted, {}, "abc123")
         assert metadata["needs_imblearn"] is needs_imblearn
 
 
@@ -216,3 +216,57 @@ def test_headline_table_puts_both_models_and_the_random_split_side_by_side(lar_h
     low, high = tests["logit"]["intervals"]["pr_auc"]
     assert table.loc["Baseline, time split", "pr_auc 95% CI"] == f"{low:.3f} to {high:.3f}"
     assert pd.isna(table.loc["Final, random 75/25 split", "brier 95% CI"])
+
+
+def test_metadata_records_the_commit_it_is_given(tuned, lar_clean):
+    X, y = features.split_features_target(lar_clean)
+    fitted = candidates.build_hgb_pipeline().fit(X, y)
+
+    metadata = compare.final_model_metadata(_selection(tuned["hgb"].pipe), fitted, {}, "abc123")
+
+    assert metadata["git_commit"] == "abc123"
+
+
+class _StopRun(Exception):
+    """Raised by a stand-in step to end run_comparison before any fitting."""
+
+
+def test_run_comparison_reads_the_commit_before_any_fitting(monkeypatch, lar_clean):
+    calls = []
+
+    def record_commit() -> str:
+        calls.append("git_commit")
+        return "abc123"
+
+    def stop_at_selection(*args):
+        calls.append("select_model")
+        raise _StopRun
+
+    monkeypatch.setattr(compare, "git_commit", record_commit)
+    monkeypatch.setattr(compare.pd, "read_parquet", lambda *args, **kwargs: lar_clean)
+    monkeypatch.setattr(compare, "select_model", stop_at_selection)
+
+    with pytest.raises(_StopRun):
+        compare.run_comparison({"chosen_variant": "unweighted"})
+
+    assert calls == ["git_commit", "select_model"]
+
+
+@pytest.mark.parametrize("kept", [True, False])
+def test_calibration_chart_title_names_the_kept_version(tuned, lar_halves, kept):
+    lar_train, lar_validation = lar_halves
+    calibration_check = {}
+    # Two real fits stand in for the uncalibrated and calibrated versions
+    for version, name in [("uncalibrated", "logit"), ("calibrated", "hgb")]:
+        _, y, p_denied = train.fit_and_predict(tuned[name].pipe, lar_train, lar_validation)
+        calibration_check[version] = {
+            **evaluate.classification_metrics(y, p_denied, 0.25),
+            "calibration": evaluate.calibration_table(y, p_denied).to_dict(orient="list"),
+        }
+    final_model = {"calibration_check": calibration_check, "calibration": {"kept": kept}}
+
+    title = compare.plot_final_calibration(final_model).get_title(loc="left")
+
+    assert ("not calibrated" in title) is not kept
+    kept_version = "calibrated" if kept else "uncalibrated"
+    assert f"{calibration_check[kept_version]['mean_predicted']:.1%}" in title

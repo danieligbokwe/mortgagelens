@@ -131,8 +131,10 @@ FOREST_CANDIDATES = 6
 QUICK_OPTUNA_TRIALS = 4
 QUICK_TREE_ALPHA_CANDIDATES = 3
 QUICK_FOREST_CANDIDATES = 2
-# Measured: the full run took 30.5 minutes on 2026-12-20 (baseline 1.8, comparison 28.7)
-TRAIN_MINUTES_ESTIMATE = 30
+# Measured: the full run takes from about 30 minutes to just over an hour, depending on how
+# much memory is free; its comparison took 28.7 minutes on 2026-12-20 with memory to spare and
+# 61.0 later that day with other programs running
+TRAIN_MINUTES_ESTIMATE = 45
 # Measured: --quick took 9.4 minutes on 2026-12-19, when boosting stopped at 300 trees
 QUICK_TRAIN_MINUTES_ESTIMATE = 10
 # At most two fits or tree builders run at once: each parallel worker holds its own copy of

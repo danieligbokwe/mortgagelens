@@ -530,7 +530,7 @@ def allowed_categories(final_pipe: Pipeline) -> dict[str, list[str]]:
 
 
 def final_model_metadata(
-    selection: Selection, final_pipe: Pipeline, typical_applicants: dict
+    selection: Selection, final_pipe: Pipeline, typical_applicants: dict, commit: str
 ) -> dict:
     """What the app needs next to models/final_model.joblib.
 
@@ -538,6 +538,7 @@ def final_model_metadata(
         selection: The choices from select_model.
         final_pipe: The fitted final pipeline.
         typical_applicants: From explain.typical_applicants.
+        commit: The code's git commit when the run started, from git_commit.
 
     Returns:
         The model's name, inputs and their allowed values, years, threshold, library versions,
@@ -557,7 +558,7 @@ def final_model_metadata(
         "mortgagelens_version": version("mortgagelens"),
         # A joblib file loads reliably only with the scikit-learn version that saved it
         "scikit_learn_version": sklearn.__version__,
-        "git_commit": git_commit(),
+        "git_commit": commit,
         "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "allowed_categories": allowed_categories(final_pipe),
         "typical_applicants": typical_applicants,
@@ -618,22 +619,29 @@ def plot_comparison(comparison: pd.DataFrame) -> plt.Axes:
     )
 
 
-def plot_final_calibration(calibration_check: dict) -> plt.Axes:
+def plot_final_calibration(final_model: dict) -> plt.Axes:
     """Draw the final model's 2025 calibration before and after isotonic calibration.
 
     Args:
-        calibration_check: Both versions' 2025 scores, from evaluate_final.
+        final_model: The final_model section of reports/metrics.json, with both versions'
+            2025 scores (calibration_check) and whether calibration was kept.
 
     Returns:
-        The chart's axes.
+        The chart's axes, titled for whichever version was kept.
     """
-    before = calibration_check["uncalibrated"]
-    after = calibration_check["calibrated"]
-    title = (
-        f"On {config.TEST_YEAR}, the model predicts {before['mean_predicted']:.1%} on average\n"
-        f"({after['mean_predicted']:.1%} after calibration), against "
-        f"{after['denial_rate']:.1%} denied"
-    )
+    before = final_model["calibration_check"]["uncalibrated"]
+    after = final_model["calibration_check"]["calibrated"]
+    denied = f"{after['denial_rate']:.1%} denied"
+    if final_model["calibration"]["kept"]:
+        title = (
+            f"On {config.TEST_YEAR}, calibration moves the average prediction from "
+            f"{before['mean_predicted']:.1%}\nto {after['mean_predicted']:.1%}, against {denied}"
+        )
+    else:
+        title = (
+            f"On {config.TEST_YEAR}, the final model (not calibrated) predicts "
+            f"{before['mean_predicted']:.1%}\non average, against {denied}"
+        )
     return plots.plot_calibration_before_after(
         pd.DataFrame(before["calibration"]), pd.DataFrame(after["calibration"]), title
     )
@@ -658,21 +666,19 @@ def plot_importance(importance: pd.DataFrame) -> plt.Axes:
     )
 
 
-def save_figures(
-    comparison: pd.DataFrame, calibration_check: dict, importance: pd.DataFrame
-) -> None:
+def save_figures(comparison: pd.DataFrame, final_model: dict, importance: pd.DataFrame) -> None:
     """Save the comparison, calibration and importance charts to reports/figures/.
 
     Args:
         comparison: The comparison table.
-        calibration_check: Both versions' 2025 scores, from evaluate_final.
+        final_model: The final_model section of reports/metrics.json.
         importance: The permutation importance table.
     """
     config.FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     plots.set_chart_style()
     charts = {
         config.COMPARISON_FIGURE_PATH: plot_comparison(comparison),
-        config.FINAL_CALIBRATION_FIGURE_PATH: plot_final_calibration(calibration_check),
+        config.FINAL_CALIBRATION_FIGURE_PATH: plot_final_calibration(final_model),
         config.IMPORTANCE_FIGURE_PATH: plot_importance(importance),
     }
     for figure_path, ax in charts.items():
@@ -681,7 +687,7 @@ def save_figures(
 
 
 def save_outputs(
-    selection: Selection, final_pipe: Pipeline, metrics: dict, explanations: dict
+    selection: Selection, final_pipe: Pipeline, metrics: dict, explanations: dict, commit: str
 ) -> None:
     """Write every table, chart and model file the comparison produces.
 
@@ -690,6 +696,7 @@ def save_outputs(
         final_pipe: The fitted final pipeline.
         metrics: reports/metrics.json with its new final_model section.
         explanations: The tables and typical applicants from explain_final.
+        commit: The code's git commit when the run started, from git_commit.
     """
     config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     selection.comparison.to_csv(config.MODEL_COMPARISON_PATH, index=False)
@@ -705,11 +712,13 @@ def save_outputs(
     config.METRICS_PATH.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(final_pipe, config.FINAL_MODEL_PATH)
-    metadata = final_model_metadata(selection, final_pipe, explanations["typical_applicants"])
+    metadata = final_model_metadata(
+        selection, final_pipe, explanations["typical_applicants"], commit
+    )
     config.FINAL_METADATA_PATH.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     save_figures(
         selection.comparison,
-        metrics["final_model"]["calibration_check"],
+        metrics["final_model"],
         explanations["permutation_importance"],
     )
 
@@ -725,6 +734,9 @@ def run_comparison(baseline: dict, quick: bool = False) -> dict:
         reports/metrics.json as written, with the final_model section.
     """
     start = time.perf_counter()
+    # Read before any fitting: the run imports the code once, so files changed during a long
+    # run would wrongly mark the saved model as trained by changed code
+    commit = git_commit()
     budget = tune.QUICK_BUDGET if quick else tune.FULL_BUDGET
     # Only the columns the models and splits use, to keep memory low
     lar = pd.read_parquet(config.LAR_PROCESSED_PATH, columns=MODEL_TABLE_COLUMNS)
@@ -737,6 +749,6 @@ def run_comparison(baseline: dict, quick: bool = False) -> dict:
     explanations = explain_final(lar, selection, final_pipe)
     seconds = time.perf_counter() - start
     metrics = {**baseline, "final_model": final_model_metrics(selection, final, seconds, quick)}
-    save_outputs(selection, final_pipe, metrics, explanations)
+    save_outputs(selection, final_pipe, metrics, explanations, commit)
     logger.info("model comparison finished in %.1f minutes", seconds / 60)
     return metrics
