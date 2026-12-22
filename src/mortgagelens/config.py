@@ -46,6 +46,14 @@ PERMUTATION_IMPORTANCE_PATH = REPORTS_DIR / "permutation_importance.csv"
 COMPARISON_FIGURE_PATH = FIGURES_DIR / "model_comparison.png"
 FINAL_CALIBRATION_FIGURE_PATH = FIGURES_DIR / "final_calibration.png"
 IMPORTANCE_FIGURE_PATH = FIGURES_DIR / "permutation_importance.png"
+# Fairness analysis (mortgagelens.fairness)
+FAIRNESS_RAW_PATH = REPORTS_DIR / "fairness_raw.csv"
+FAIRNESS_ADJUSTED_PATH = REPORTS_DIR / "fairness_adjusted.csv"
+FAIRNESS_MODEL_PATH = REPORTS_DIR / "fairness_model.csv"
+FAIRNESS_RAW_FIGURE_PATH = FIGURES_DIR / "fairness_raw_denial_rates.png"
+FAIRNESS_ADJUSTED_FIGURE_PATH = FIGURES_DIR / "fairness_adjusted_odds_ratios.png"
+FAIRNESS_CALIBRATION_FIGURE_PATH = FIGURES_DIR / "fairness_model_calibration.png"
+FAIRNESS_RECALL_FIGURE_PATH = FIGURES_DIR / "fairness_model_recall.png"
 # Parquet compression. The default, snappy, is built for speed and shrinks files only
 # moderately; zstd takes a little longer to write but packs repetitive text (the same codes
 # and labels on every row) much tighter, and still reads back quickly.
@@ -181,6 +189,56 @@ PERMUTATION_REPEATS = 5
 PERMUTATION_SAMPLE_ROWS = 20_000
 # Rules from the pruned tree listed in the report
 TREE_RULES_SHOWN = 5
+
+# Fairness analysis: denial rates and model errors compared across groups of applicants.
+# Each group column is one of HMDA's protected characteristics, read from the cleaned table,
+# and each group is compared with a reference group: the group fair-lending reviews usually
+# compare against. These columns are never model inputs.
+FAIRNESS_GROUP_COLUMNS = {
+    "race": "derived_race",
+    "ethnicity": "derived_ethnicity",
+    "sex": "derived_sex",
+    "age": "applicant_age",
+}
+FAIRNESS_REFERENCE_GROUPS = {
+    "race": "White",
+    "ethnicity": "Not Hispanic or Latino",
+    "sex": "Male",
+    "age": "35-44",
+}
+# HMDA's own label for an application with no answer, per group column. Age has no such label:
+# its 8888 (not applicable) code is a missing value in the cleaned table, so it gets one here.
+FAIRNESS_NOT_AVAILABLE_LABELS = {
+    "race": "Race Not Available",
+    "ethnicity": "Ethnicity Not Available",
+    "sex": "Sex Not Available",
+    "age": "Age Not Available",
+}
+# The race and ethnicity label for an applicant who wrote in an answer but ticked no box, so no
+# group can be assigned. Like the not-available labels, it is kept and counted, but never named in a
+# chart title as the group with the largest gap.
+FREE_FORM_TEXT_LABEL = "Free Form Text Only"
+# A rate needs at least this many cases in its denominator: a denial rate this many
+# applications, recall and PR-AUC this many denials, a false positive rate this many approvals.
+# Below it the row stays in the table with its count, but the rate and its gaps are blank,
+# because a rate from a handful of cases swings by many points on one decision.
+MIN_CELL_APPLICATIONS = 30
+# A control category (a DTI band, loan type, purpose, metro or year), and each group compared
+# with its reference group, enters the adjusted regression only with at least this many
+# denials and this many approvals; rows in rarer categories and groups are left out of it.
+# With fewer, a bootstrap resample can draw none of the category's denials, its coefficient
+# runs off to infinity and the fit turns singular: loan purpose 5 (not applicable) has 4
+# complete rows and 1 denial in MA 2023-2025 (counted 2026-12-21). At 10, a resample misses
+# all of a category's denials about once in 20,000.
+MIN_CONTROL_CATEGORY_OUTCOMES = 10
+# The metro column's value in rows that cover every metro in the state
+ALL_METROS_LABEL = "All metros"
+# The group the fairness charts' titles compare with its reference group, as (group column,
+# group): the largest raw gap among large groups in every year from 2023 to 2025
+FAIRNESS_CHART_FOCUS = ("race", "Black or African American")
+# Measured: `mortgagelens fairness` took 11 minutes on 2026-12-22, almost all of it in the
+# bootstrap (about 2.5 minutes per group column, 1.4 seconds per refit)
+FAIRNESS_MINUTES_ESTIMATE = 11
 
 # Test fixture: real rows sampled from one download by scripts/make_sample_fixture.py.
 # Every action_taken code gets a floor of rows so tests see rare outcomes such as code 7.

@@ -13,6 +13,11 @@ Commands:
           (see mortgagelens.train). Then compare and tune the candidate models, calibrate
           and test the winner, and save it with its reports (see mortgagelens.compare).
           --quick runs every search with a few settings only.
+    fairness
+          Compare denial rates and the final model's errors across race, ethnicity, sex
+          and age groups: raw gaps, gaps after controls and the model's scores by group on
+          the test year (see mortgagelens.fairness). Needs the cleaned table and the saved
+          final model.
 
 Reads:  command-line arguments; defaults from mortgagelens.config.
 Writes: for `data`: data/raw/lar_{state}_{year}.csv, data/raw/filers_{year}.json,
@@ -24,6 +29,9 @@ Writes: for `data`: data/raw/lar_{state}_{year}.csv, data/raw/filers_{year}.json
         for `train`: models/baseline_logit.joblib, models/final_model.joblib,
         models/final_model_metadata.json, reports/metrics.json, reports/*.csv and
         reports/figures/*.png.
+        for `fairness`: reports/fairness_raw.csv, reports/fairness_adjusted.csv,
+        reports/fairness_model.csv, the fairness section of reports/metrics.json and
+        reports/figures/fairness_*.png.
 """
 
 import argparse
@@ -123,6 +131,24 @@ def run_data(states: list[str], years: list[int]) -> None:
     build_clean_table(lar_staged)
 
 
+def run_fairness() -> None:
+    """Run the fairness analysis on the cleaned table and the saved final model."""
+    # Imported here because the fairness charts need matplotlib, a dev dependency the data
+    # step does not need
+    from mortgagelens import fairness, predict
+
+    lar = pd.read_parquet(config.LAR_PROCESSED_PATH, columns=fairness.FAIRNESS_TABLE_COLUMNS)
+    model, metadata = predict.load_model()
+    logger.info(
+        "fairness analysis on %d rows; the adjusted regression is refit %d times per group "
+        "column; about %d minutes",
+        len(lar),
+        config.BOOTSTRAP_RESAMPLES,
+        config.FAIRNESS_MINUTES_ESTIMATE,
+    )
+    fairness.run_fairness(lar, model, metadata["cost_threshold"])
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser with one subcommand per pipeline step.
 
@@ -162,6 +188,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Try only a few settings in each search, for a fast check of the whole run.",
     )
+    subparsers.add_parser(
+        "fairness",
+        help="Compare denial rates and the final model's errors across groups of applicants.",
+    )
     return parser
 
 
@@ -188,3 +218,5 @@ def main() -> None:
         )
         baseline = train.run_baseline()
         compare.run_comparison(baseline, quick=args.quick)
+    elif args.command == "fairness":
+        run_fairness()

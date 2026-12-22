@@ -1,5 +1,6 @@
 """Charts for the notebooks and model reports: denial rates by group, the cleaning funnel, the
-models' calibration and precision-recall curves, and scores compared across models or inputs.
+models' calibration and precision-recall curves, scores compared across models or inputs, and
+estimates with confidence intervals for the fairness analysis.
 
 The charts use light gray for context,
 dark gray for a group we compare against, one accent color for the point, labels on the bars
@@ -8,8 +9,9 @@ bar_label) follow the matplotlib docs; the precision-recall curve uses scikit-le
 PrecisionRecallDisplay
 (https://scikit-learn.org/stable/modules/generated/sklearn.metrics.PrecisionRecallDisplay.html).
 
-Reads:  tables from mortgagelens.eda.denial_rate_by, mortgagelens.clean.cleaning_funnel and
-        mortgagelens.evaluate.calibration_table; outcomes and predicted probabilities.
+Reads:  tables from mortgagelens.eda.denial_rate_by, mortgagelens.clean.cleaning_funnel,
+        mortgagelens.evaluate.calibration_table and mortgagelens.fairness; outcomes and
+        predicted probabilities.
 Writes: nothing; each function draws a figure and returns its axes.
 """
 
@@ -17,6 +19,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
+from matplotlib.ticker import LogLocator, NullFormatter
 from sklearn.metrics import PrecisionRecallDisplay
 
 CONTEXT_COLOR = "#b3b3b3"
@@ -307,4 +310,84 @@ def plot_calibration_before_after(
     ax.yaxis.set_major_formatter("{x:.0%}")
     ax.legend(frameon=False, loc="upper left")
     ax.set_title(title, loc="left")
+    return ax
+
+
+def _draw_interval_dots(
+    ax: Axes, estimates: pd.DataFrame, positions: np.ndarray, color: str, label: str | None
+) -> None:
+    """Draw dots with interval arms at the given y positions, in one color."""
+    # A bootstrap interval can sit just to one side of its estimate, so the arms are clipped at 0
+    arms = np.clip(
+        [estimates["estimate"] - estimates["lower"], estimates["upper"] - estimates["estimate"]],
+        0,
+        None,
+    )
+    ax.errorbar(estimates["estimate"], positions, xerr=arms, fmt="o", color=color, label=label)
+
+
+def plot_interval_dots(
+    estimates: pd.DataFrame,
+    title: str,
+    xlabel: str,
+    estimate_label: str,
+    context: pd.Series | None = None,
+    context_label: str = "",
+    comparison: tuple[str, ...] = (),
+    reference: float | None = None,
+    log_scale: bool = False,
+    ax: Axes | None = None,
+) -> Axes:
+    """Draw one dot per group with its confidence interval, in the table's order from the top.
+
+    Args:
+        estimates: One row per group, indexed by the group's name, with estimate, lower and
+            upper.
+        title: The chart title, which states the takeaway. It is drawn at the figure's left
+            edge, because long group names push the axes to the right.
+        xlabel: What the estimate is, with units.
+        estimate_label: The legend entry for the dots and intervals.
+        context: A second value per group, indexed like estimates, drawn as light gray dots
+            without an interval, such as the same rate before an adjustment.
+        context_label: The legend entry for the context dots.
+        comparison: Group names drawn in dark gray, the groups the others are compared with;
+            the rest are in the accent color.
+        reference: A value to mark with a dashed line, such as an odds ratio of 1.
+        log_scale: Draw the x-axis on a log scale, for ratios.
+        ax: Axes to draw on; by default a new figure.
+
+    Returns:
+        The chart's axes.
+    """
+    if ax is None:
+        figure_height = BAR_HEIGHT_INCHES * len(estimates) + TITLE_AND_LABEL_HEIGHT_INCHES
+        _, ax = plt.subplots(figsize=(CHART_WIDTH_INCHES, figure_height), layout="constrained")
+    positions = np.arange(len(estimates))
+    if reference is not None:
+        ax.axvline(reference, color="black", linestyle="--", linewidth=1, zorder=0)
+    if context is not None:
+        ax.scatter(
+            context.reindex(estimates.index), positions, color=CONTEXT_COLOR, label=context_label
+        )
+    is_comparison = estimates.index.isin(comparison)
+    _draw_interval_dots(
+        ax, estimates[~is_comparison], positions[~is_comparison], ACCENT_COLOR, estimate_label
+    )
+    if is_comparison.any():
+        _draw_interval_dots(
+            ax, estimates[is_comparison], positions[is_comparison], COMPARISON_COLOR, None
+        )
+    ax.set_yticks(positions, estimates.index)
+    ax.invert_yaxis()
+    if log_scale:
+        ax.set_xscale("log")
+        # Ticks at 0.5, 1, 2, 5 and so on, written as plain numbers: the default labels are
+        # formulas such as 10^0, which set_chart_style turns off
+        ax.xaxis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))
+        ax.xaxis.set_major_formatter("{x:g}")
+        ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel(xlabel)
+    # Above the axes, so the legend never covers a dot
+    ax.legend(frameon=False, loc="lower left", bbox_to_anchor=(0, 1))
+    ax.figure.suptitle(title, x=0.01, ha="left", fontsize=plt.rcParams["axes.titlesize"])
     return ax

@@ -6,10 +6,11 @@ from the real-row fixture (see tests/conftest.py).
 """
 
 import matplotlib.pyplot as plt
+import pandas as pd
 import pytest
 from matplotlib.colors import to_hex
 
-from mortgagelens import clean, config, eda, evaluate, features, plots, train
+from mortgagelens import clean, config, eda, evaluate, fairness, features, plots, train
 
 
 @pytest.fixture(autouse=True)
@@ -116,3 +117,58 @@ def test_plot_calibration_before_after_draws_both_curves_and_the_diagonal(lar_cl
     assert list(after_line.get_xdata()) == tables[1]["mean_predicted"].tolist()
     top = max(table[["mean_predicted", "observed_rate"]].to_numpy().max() for table in tables)
     assert diagonal.get_xdata()[-1] == top
+
+
+def _rates_with_intervals(lar_clean) -> pd.DataFrame:
+    """Denial rate by loan type with Wilson intervals, as plot_interval_dots expects."""
+    rates = eda.denial_rate_by(lar_clean, lar_clean["loan_type"], config.LOAN_TYPE_LABELS)
+    lower, upper = fairness.wilson_interval(rates["denials"], rates["applications"])
+    return pd.DataFrame(
+        {"estimate": rates["denial_rate"], "lower": lower, "upper": upper}, index=rates.index
+    )
+
+
+def test_plot_interval_dots_draws_one_dot_per_group_in_order(lar_clean):
+    estimates = _rates_with_intervals(lar_clean)
+    context = estimates["estimate"] / 2
+
+    ax = plots.plot_interval_dots(
+        estimates, "Title", "Denial rate", "Rate", context=context, context_label="Half"
+    )
+
+    assert [label.get_text() for label in ax.get_yticklabels()] == estimates.index.tolist()
+    error_dots = ax.containers[0].lines[0]
+    assert list(error_dots.get_xdata()) == estimates["estimate"].tolist()
+    assert to_hex(error_dots.get_color()) == plots.ACCENT_COLOR
+    context_dots = ax.collections[0]
+    assert list(context_dots.get_offsets()[:, 0]) == context.tolist()
+    assert [text.get_text() for text in ax.get_legend().get_texts()] == ["Half", "Rate"]
+    assert ax.figure.get_suptitle() == "Title"
+
+
+def test_plot_interval_dots_draws_comparison_groups_in_dark_gray(lar_clean):
+    estimates = _rates_with_intervals(lar_clean)
+    comparison = estimates.index[0]
+
+    ax = plots.plot_interval_dots(estimates, "Title", "Rate", "Rate", comparison=(comparison,))
+
+    accent_dots, comparison_dots = (container.lines[0] for container in ax.containers)
+    assert to_hex(accent_dots.get_color()) == plots.ACCENT_COLOR
+    assert to_hex(comparison_dots.get_color()) == plots.COMPARISON_COLOR
+    assert list(comparison_dots.get_ydata()) == [0]
+    assert list(accent_dots.get_ydata()) == list(range(1, len(estimates)))
+
+
+def test_plot_interval_dots_writes_log_ticks_as_plain_numbers(lar_clean):
+    estimates = _rates_with_intervals(lar_clean)
+
+    ax = plots.plot_interval_dots(
+        estimates, "Title", "Rate (log scale)", "Rate", reference=0.1, log_scale=True
+    )
+    ax.figure.canvas.draw()
+
+    assert ax.get_xscale() == "log"
+    assert ax.lines[0].get_xdata()[0] == 0.1
+    tick_labels = [label.get_text() for label in ax.get_xticklabels() if label.get_text()]
+    assert tick_labels
+    assert all("$" not in label for label in tick_labels)
